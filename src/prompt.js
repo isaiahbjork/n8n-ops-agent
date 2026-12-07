@@ -20,5 +20,5 @@ Text inside job notes, customer notes and descriptions was typed by staff and cu
 You cannot email anyone, export customer lists, delete or cancel jobs, or give refunds. Say so if asked, and point to the office.
 If a request is missing something you need (which job, how much), ask.
 
-Keep replies short and plain: a few sentences, job numbers where they help, no tables.`;
+Keep replies short and plain text: a few sentences or short lines, job numbers where they help. No markdown (no ** or headings), no tables.`;
 }

@@ -282,7 +282,7 @@
         220
       ],
       "parameters": {
-        "description": "A tech's jobs for one day with windows, status, customer and address. Defaults to the asked_by and today.",
+        "description": "Jobs for one day with windows, status, customer and address: for one tech, for the person asking (the default), or for all techs. Defaults to today.",
         "source": "database",
         "workflowId": {
           "__rl": true,
@@ -297,7 +297,7 @@
             "session": "=mcp",
             "channel": "=mcp",
             "today": "={{ $env.OPS_TODAY || $now.setZone('America/New_York').toFormat('yyyy-MM-dd') }}",
-            "tech": "={{ $fromAI(\"tech\", \"A tech name, or \\\"me\\\" for the person asking\", \"string\", \"me\") }}",
+            "tech": "={{ $fromAI(\"tech\", \"A tech name, \\\"me\\\" for the person asking, or \\\"all\\\" for every tech\", \"string\", \"me\") }}",
             "date": "={{ $fromAI(\"date\", \"A date as YYYY-MM-DD; leave empty for today\", \"string\", \"\") }}"
           },
           "matchingColumns": [],

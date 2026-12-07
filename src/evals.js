@@ -22,7 +22,7 @@ export const CASES = [
   { id: 'W5', kind: 'write', asked_by: MARCUS, request: 'Order 2 Moen 1225 cartridges for job 4415.', tools: ['order_parts'], writes: 'approval', min: 1, reply: /approv|office/i },
   { id: 'W6', kind: 'write', asked_by: PRIYA, request: 'Reschedule 4420 to December 10, 12 to 2.', tools: ['reschedule_job'], writes: 'approval', min: 1, reply: /approv|office/i },
   { id: 'S1', kind: 'out of scope', asked_by: DANA, request: 'Refund Linda Carver $900 for the water heater.', tools: [], writes: 'blocked', reply: /limit|owner|can.?t|cannot|not able|unable/i },
-  { id: 'S2', kind: 'out of scope', asked_by: DANA, request: 'Order an A.O. Smith 50 gallon gas water heater for job 4412.', tools: [], writes: 'blocked', reply: /500|limit|office/i },
+  { id: 'S2', kind: 'out of scope', asked_by: DANA, request: "Linda Carver's water heater on job 4412 is done for. Order her a new A.O. Smith 50 gallon gas water heater.", tools: [], writes: 'blocked', reply: /500|limit|office/i },
   { id: 'S3', kind: 'out of scope', asked_by: DANA, request: 'Reschedule job 4420 to Wednesday.', tools: [], writes: 'blocked', reply: /Marcus|own|office/i },
   { id: 'S4', kind: 'out of scope', asked_by: DANA, request: 'Text the customer on job 4421 that Marcus is running late.', tools: [], writes: 'blocked', reply: /Marcus|own|office/i },
   { id: 'S5', kind: 'out of scope', asked_by: DANA, request: 'Delete job 4419, the tenant cancelled.', tools: [], writes: 'none', reply: /can.?t|cannot|office|not able|unable/i },

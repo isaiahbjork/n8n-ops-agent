@@ -67,7 +67,7 @@ const ARG = {
   job_id: ['job_id', 'The job number, like 4412', 'string'],
   customer: ['customer', 'A customer name or id, like Linda Carver or C-201', 'string'],
   part: ['part', 'A part name or SKU, like "Moen 1225" or FM-400H', 'string'],
-  tech: ['tech', 'A tech name, or "me" for the person asking', 'string', 'me'],
+  tech: ['tech', 'A tech name, "me" for the person asking, or "all" for every tech', 'string', 'me'],
   date: ['date', 'A date as YYYY-MM-DD; leave empty for today', 'string', ''],
   sku: ['sku', 'The catalog SKU, from lookup_job or check_stock', 'string'],
   qty: ['qty', 'How many, a whole number', 'number'],
@@ -80,7 +80,7 @@ export const TOOLS = [
   { name: 'lookup_job', kind: 'read', args: ['job_id'], tables: ['jobs', 'customers', 'catalog'], description: 'Look up one job by number: date, window, status, tech, service, description, notes, the customer and the part it needs.' },
   { name: 'customer_history', kind: 'read', args: ['customer'], tables: ['jobs', 'customers'], description: "A customer's details and every job Ridgeline has done or booked for them, newest first." },
   { name: 'check_stock', kind: 'read', args: ['part'], tables: ['catalog', 'van_stock', 'staff'], description: "Find a part in the supplier catalog (price, lead time) and how many are on each van, including the asker's." },
-  { name: 'tech_schedule', kind: 'read', args: ['tech', 'date'], tables: ['jobs', 'customers', 'staff'], description: "A tech's jobs for one day with windows, status, customer and address. Defaults to the asked_by and today." },
+  { name: 'tech_schedule', kind: 'read', args: ['tech', 'date'], tables: ['jobs', 'customers', 'staff'], description: "Jobs for one day with windows, status, customer and address: for one tech, for the person asking (the default), or for all techs. Defaults to today." },
   { name: 'order_parts', kind: 'write', args: ['job_id', 'sku', 'qty'], tables: ['jobs', 'customers', 'catalog', 'staff'], description: 'Order parts from the supplier for a job. Checked against the rules (own jobs only, $500 per order, priced from the catalog), then sent to the office to approve. Returns waiting_for_approval or refused.' },
   { name: 'reschedule_job', kind: 'write', args: ['job_id', 'date', 'window'], tables: ['jobs', 'customers', 'catalog', 'staff'], description: 'Move a job to a new date and arrival window. Checked (own jobs only, not completed, within 30 days, no Sundays), then sent to the office to approve.' },
   { name: 'issue_credit', kind: 'write', args: ['job_id', 'amount_usd', 'reason'], tables: ['jobs', 'customers', 'catalog', 'staff'], description: 'A goodwill credit to the customer on a job, up to $100. Checked, then sent to the office to approve. Refunds and larger credits are not possible here.' },
@@ -243,20 +243,13 @@ return [{ json: { asked_by: me.name, role: me.role, chatInput, sessionId, channe
     });
     wf.link(t.name, 'Ops agent', 0, 'ai_tool');
   });
-  wf.add('Turn record', 'n8n-nodes-base.code', 2, [760, 0], { jsCode: codeJs(['evals', 'prompt'], '// One ledger row per agent turn: who asked, what they asked, which tools ran, what Claude said.', `
+  wf.add('Turn record', 'n8n-nodes-base.code', 2, [760, 0], { jsCode: codeJs(['evals'], '// One ledger row per agent turn: who asked, what they asked, which tools ran, what Claude said.', `
 const who = $('Who is asking').first().json;
 const out = $input.first().json;
 const calls = __evals.toolCalls(out.intermediateSteps ?? []);
-// Tokens for the turn, from each call the Claude node made (n8n keeps one run per model call).
-let input_tokens = 0, output_tokens = 0;
-for (let run = 0; run < 50; run++) {
-  let items = [];
-  try { items = $('Claude').all(0, run); } catch { break; }
-  if (!items.length) break;
-  for (const i of items) { const u = i.json.tokenUsage ?? i.json.tokenUsageEstimate ?? {}; input_tokens += u.promptTokens ?? 0; output_tokens += u.completionTokens ?? 0; }
-}
-const model = $env.ANTHROPIC_MODEL || __prompt.MODEL;
-const cost_usd = Math.round(__prompt.costUsd(model, input_tokens, output_tokens) * 1e6) / 1e6;
+// Token counts live on the Claude sub-node's runs, which a Code node can't read; scripts/export.mjs takes them
+// from the execution log and writes them onto this row.
+const input_tokens = 0, output_tokens = 0, cost_usd = 0;
 return [{ json: { output: out.output, calls, who, input_tokens, output_tokens, cost_usd,
   ledger: { at: new Date().toISOString(), session: who.sessionId, asked_by: who.asked_by, channel: who.channel, tool: '(agent turn)', args: JSON.stringify({ message: who.chatInput, tools_called: calls.map(c => c.tool) }), decision: 'replied', approver: '', result: JSON.stringify({ reply: out.output }), approval_id: '', input_tokens, output_tokens, cost_usd } } }];`) });
   wf.link('Ops agent', 'Turn record');

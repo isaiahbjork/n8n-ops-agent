@@ -31,3 +31,14 @@ test("tech_schedule defaults to the asker and today, in window order", () => {
   const r = techSchedule(db(), { tech: 'me', date: '', asked_by: DANA, today: TODAY });
   assert.deepEqual(r.jobs.map(j => j.job_id), ['4410', '4412', '4414']);
 });
+
+test('tech_schedule can list every tech for the office', () => {
+  const r = techSchedule(db(), { tech: 'all', date: '2026-12-08', asked_by: 'Priya Shah', today: TODAY });
+  assert.deepEqual(r.techs.map(t => [t.tech, t.jobs.map(j => j.job_id)]), [['Dana Whitfield', ['4418', '4419']], ['Marcus Ortiz', ['4420']]]);
+});
+
+test('check_stock matches the way people ask, "gallon" for "gal" included', () => {
+  assert.equal(checkStock(db(), { part: 'A.O. Smith 50 gallon gas water heater' }).parts[0].sku, 'AO-GCR-50');
+  assert.equal(checkStock(db(), { part: 'FM-400H' }).parts[0].sku, 'FM-400H');
+  assert.equal(checkStock(db(), { part: 'unobtainium flux capacitor' }).found, false);
+});

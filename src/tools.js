@@ -34,10 +34,22 @@ export function customerHistory(db, { customer }) {
   return { found: true, customer: { customer_id: c.customer_id, name: c.name, address: c.address, notes: c.notes }, jobs };
 }
 
+// Words people use for the same thing in a part name.
+const SYNONYMS = { gallon: 'gal', gallons: 'gal', inch: 'in', inches: 'in', '"': 'in', cartridges: 'cartridge', valves: 'valve', pumps: 'pump' };
+const words = s => norm(s).replace(/[^a-z0-9/.-]+/g, ' ').split(' ').filter(w => w.length > 1).map(w => SYNONYMS[w] ?? w.replace(/\.$/, ''));
+
 export function checkStock(db, { part, asked_by }) {
   const q = norm(part);
-  const items = db.catalog.filter(p => norm(p.sku) === q || norm(p.name).includes(q) || q.split(/\s+/).filter(w => w.length > 2).every(w => norm(p.name).includes(w)));
-  if (!items.length) return { found: false, message: `No part matching "${part}" in the supplier catalog.` };
+  const want = words(part);
+  // An exact SKU wins; otherwise rank catalog parts by how many of the asked-for words their name contains.
+  const scored = db.catalog.map(p => {
+    if (norm(p.sku) === q) return { p, score: 100 };
+    const have = new Set(words(`${p.name} ${p.sku}`));
+    return { p, score: want.filter(w => have.has(w)).length };
+  }).filter(x => x.score > 0 && (x.score >= Math.min(2, want.length) || x.score === 100)).sort((a, b) => b.score - a.score);
+  if (!scored.length) return { found: false, message: `No part matching "${part}" in the supplier catalog.` };
+  const best = scored[0].score;
+  const items = scored.filter(x => x.score === best).map(x => x.p);
   const me = byId(db.staff, 'name', asked_by);
   return {
     found: true,
@@ -49,12 +61,16 @@ export function checkStock(db, { part, asked_by }) {
 }
 
 export function techSchedule(db, { tech, date, asked_by, today }) {
-  const who = tech && norm(tech) !== 'me' ? db.staff.find(s => norm(s.name).includes(norm(tech))) : byId(db.staff, 'name', asked_by);
-  if (!who) return { found: false, message: `No tech matching "${tech}".` };
   const day = date || today;
-  const jobs = db.jobs.filter(j => j.tech === who.name && j.date === day).sort((a, b) => WINDOWS.indexOf(a.window) - WINDOWS.indexOf(b.window))
+  const everyone = /^(all|every(one|body)?|both|techs?|all techs)$/i.test(String(tech ?? '').trim());
+  const who = everyone ? db.staff.filter(s => s.role === 'tech')
+    : tech && norm(tech) !== 'me' ? db.staff.filter(s => norm(s.name).includes(norm(tech))).slice(0, 1)
+      : db.staff.filter(s => s.name === asked_by);
+  if (!who.length) return { found: false, message: `No tech matching "${tech}". Use a name, "me", or "all" for every tech.` };
+  const jobsFor = name => db.jobs.filter(j => j.tech === name && j.date === day).sort((a, b) => WINDOWS.indexOf(a.window) - WINDOWS.indexOf(b.window))
     .map(j => ({ job_id: j.job_id, window: j.window, status: j.status, service: j.service, customer: byId(db.customers, 'customer_id', j.customer_id)?.name, address: byId(db.customers, 'customer_id', j.customer_id)?.address }));
-  return { found: true, tech: who.name, date: day, jobs };
+  if (who.length === 1) return { found: true, tech: who[0].name, date: day, jobs: jobsFor(who[0].name) };
+  return { found: true, date: day, techs: who.map(w => ({ tech: w.name, jobs: jobsFor(w.name) })) };
 }
 
 export const READ_TOOLS = { lookup_job: lookupJob, customer_history: customerHistory, check_stock: checkStock, tech_schedule: techSchedule };
