@@ -1,0 +1,65 @@
+[
+ {
+  "sku": "BW-265-45400",
+  "name": "Bradford White gas control valve",
+  "price": 186.4,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "FM-400H",
+  "name": "Fluidmaster 400H fill valve",
+  "price": 11.2,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "MO-1225",
+  "name": "Moen 1225 cartridge",
+  "price": 38.9,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "WA-LF25AUB",
+  "name": "Watts LF25AUB 3/4 in pressure reducing valve",
+  "price": 96.5,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "ZO-M53",
+  "name": "Zoeller M53 sump pump",
+  "price": 189.0,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "RH-AN-44",
+  "name": "Rheem 44 in magnesium anode rod",
+  "price": 42.0,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 2
+ },
+ {
+  "sku": "AO-GCR-50",
+  "name": "A.O. Smith 50 gal gas water heater",
+  "price": 1149.0,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 3
+ },
+ {
+  "sku": "SB-U008",
+  "name": "SharkBite 1/2 in coupling",
+  "price": 8.9,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ },
+ {
+  "sku": "PX-12-100",
+  "name": "PEX-A 1/2 in, 100 ft",
+  "price": 54.0,
+  "supplier": "Central Ohio Plumbing Supply",
+  "lead_days": 1
+ }
+]

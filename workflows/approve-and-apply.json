@@ -1,0 +1,1198 @@
+{
+  "name": "Ridgeline · Approve and apply",
+  "nodes": [
+    {
+      "id": "94c199ff-87d7-204a-3b9d-47b4d82f9320",
+      "name": "When a write is queued",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "approval_id",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "06f20da1-3ab3-d8a7-2e1c-2774cb68b278",
+      "name": "The request",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "approval_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.approval_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      }
+    },
+    {
+      "id": "4f4e29fc-945e-8b55-b251-a095ebb06d47",
+      "name": "Approval email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The exact action, field by field, as the office will approve it.\nconst r = $input.first().json;\nconst a = JSON.parse(r.action);\nconst esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));\nconst rows = Object.entries(a).filter(([k]) => k !== 'tool').map(([k, v]) => `<tr><td style=\"padding:4px 12px 4px 0;color:#666\">${esc(k)}</td><td style=\"padding:4px 0\"><b>${esc(v)}</b></td></tr>`).join('');\nreturn [{ json: { ...r, subject: `Approve? ${r.summary}`.slice(0, 150), message: `<p><b>${esc(r.asked_by)}</b> asked the ops agent to <b>${esc(r.tool)}</b>. Nothing has happened yet.</p><table>${rows}</table><p style=\"color:#666\">Request ${esc(r.approval_id)} · session ${esc(r.session)}</p>` } }];"
+      }
+    },
+    {
+      "id": "3c5b79a6-0642-35df-e895-2b6ff0f23b48",
+      "name": "Ask the office and wait",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "email",
+        "operation": "sendAndWait",
+        "fromEmail": "Ridgeline Ops Agent <ops@ridgeline.example>",
+        "toEmail": "office@ridgeline.example",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.message }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Decline"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "21f39380-5a3b-05a2-29cb-920b58b87da1"
+    },
+    {
+      "id": "76881146-bd1d-982e-eb93-518ce3b7e891",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4cd0124c-bdae-f5df-773d-7656d8404493",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "6f1c3416-cbe8-aca7-e650-0df11bd7c873",
+      "name": "Which action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        -160
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4135257f-8e1f-7f3a-fdb2-fc96aad32a87",
+                    "leftValue": "={{ $('Approval email').first().json.tool }}",
+                    "rightValue": "order_parts",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order_parts"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4b099f56-1416-9dde-510b-7aab278795bb",
+                    "leftValue": "={{ $('Approval email').first().json.tool }}",
+                    "rightValue": "reschedule_job",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reschedule_job"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dc45806a-c953-a7d8-e1a7-59fc2f3fb860",
+                    "leftValue": "={{ $('Approval email').first().json.tool }}",
+                    "rightValue": "issue_credit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "issue_credit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "035d70ec-c7af-50b7-819e-c32fd9645b56",
+                    "leftValue": "={{ $('Approval email').first().json.tool }}",
+                    "rightValue": "text_customer",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text_customer"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ef9e92c5-6aec-91f6-7f57-97b549328d55",
+      "name": "Place the order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPPLIER_API_BASE }}/orders",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((a => ({ account: 'RIDGELINE-0142', po_reference: 'JOB-' + a.job_id, lines: [{ sku: a.sku, qty: a.qty, unit_price: a.unit_price }], deliver_to: a.deliver_to }))(JSON.parse($('Approval email').first().json.action))) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "a2036aca-251b-9b56-dfd8-c7fc506bd2b4",
+      "name": "Move the job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        -240
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_id",
+              "condition": "eq",
+              "keyValue": "={{ JSON.parse($('Approval email').first().json.action).job_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ JSON.parse($('Approval email').first().json.action).date }}",
+            "window": "={{ JSON.parse($('Approval email').first().json.action).window }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "window",
+              "displayName": "window",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d40aeb3-5ba4-ed97-3555-a3045c57459a",
+      "name": "Issue the credit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BILLING_API_BASE }}/credits",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((a => ({ customer_id: a.customer_id, amount: a.amount_usd, memo: 'Goodwill credit, job ' + a.job_id + ': ' + a.reason }))(JSON.parse($('Approval email').first().json.action))) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "9a6a6696-f1ef-a943-f3e1-280386412bd5",
+      "name": "Send the text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API_BASE }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ JSON.parse($('Approval email').first().json.action).to }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ JSON.parse($('Approval email').first().json.action).message }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "7791848e-03e4-108e-3f71-5e3e3dfbbba4",
+      "name": "Approved and done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -160
+      ],
+      "parameters": {
+        "jsCode": "const r = $('Approval email').first().json;\nconst out = $input.first().json;\nconst decidedBy = 'Priya Shah';\nconst result = { status: 'done', ...out };\nreturn [{ json: { approval_id: r.approval_id, status: 'approved', decided_by: decidedBy, decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: 'approved and done', approver: decidedBy, result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Approved by ${decidedBy}: ${r.summary}.` } }];"
+      }
+    },
+    {
+      "id": "3b2a606d-a06d-b197-a870-9ffc52d9af1b",
+      "name": "Declined",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const r = $('Approval email').first().json;\nconst decidedBy = 'Priya Shah';\nreturn [{ json: { approval_id: r.approval_id, status: 'declined', decided_by: decidedBy, decided_at: new Date().toISOString(), result: JSON.stringify({ status: 'declined' }),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: 'declined', approver: decidedBy, result: JSON.stringify({ status: 'declined' }), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Declined by ${decidedBy}: ${r.summary}. Nothing was done.` } }];"
+      }
+    },
+    {
+      "id": "934733d9-01be-3914-742d-79ebb175db57",
+      "name": "Record the approval",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        -160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "approval_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.approval_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "decided_by": "={{ $json.decided_by }}",
+            "decided_at": "={{ $json.decided_at }}",
+            "result": "={{ $json.result }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "167b17b4-8dc0-4c5f-df6c-b4394847f000",
+      "name": "Ledger: approval",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        -160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ops_ledger"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "at": "={{ $('Approved and done').first().json.ledger.at }}",
+            "session": "={{ $('Approved and done').first().json.ledger.session }}",
+            "asked_by": "={{ $('Approved and done').first().json.ledger.asked_by }}",
+            "channel": "={{ $('Approved and done').first().json.ledger.channel }}",
+            "tool": "={{ $('Approved and done').first().json.ledger.tool }}",
+            "args": "={{ $('Approved and done').first().json.ledger.args }}",
+            "decision": "={{ $('Approved and done').first().json.ledger.decision }}",
+            "approver": "={{ $('Approved and done').first().json.ledger.approver }}",
+            "result": "={{ $('Approved and done').first().json.ledger.result }}",
+            "approval_id": "={{ $('Approved and done').first().json.ledger.approval_id }}",
+            "input_tokens": "={{ $('Approved and done').first().json.ledger.input_tokens }}",
+            "output_tokens": "={{ $('Approved and done').first().json.ledger.output_tokens }}",
+            "cost_usd": "={{ $('Approved and done').first().json.ledger.cost_usd }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "at",
+              "displayName": "at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "session",
+              "displayName": "session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "asked_by",
+              "displayName": "asked_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "approver",
+              "displayName": "approver",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "approval_id",
+              "displayName": "approval_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_tokens",
+              "displayName": "input_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "output_tokens",
+              "displayName": "output_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "cost_usd",
+              "displayName": "cost_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b995ea2c-7647-6c04-0b01-a798c29cd391",
+      "name": "Tell the channel: approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        -160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Approved and done').first().json.notice }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "75ac0ff5-dffb-8e1f-40a7-926c92632a3b",
+      "name": "Record the decline",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "approvals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "approval_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.approval_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "decided_by": "={{ $json.decided_by }}",
+            "decided_at": "={{ $json.decided_at }}",
+            "result": "={{ $json.result }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "409b7b7f-93ad-4cf7-32ad-9ababd326125",
+      "name": "Ledger: decline",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ops_ledger"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "at": "={{ $('Declined').first().json.ledger.at }}",
+            "session": "={{ $('Declined').first().json.ledger.session }}",
+            "asked_by": "={{ $('Declined').first().json.ledger.asked_by }}",
+            "channel": "={{ $('Declined').first().json.ledger.channel }}",
+            "tool": "={{ $('Declined').first().json.ledger.tool }}",
+            "args": "={{ $('Declined').first().json.ledger.args }}",
+            "decision": "={{ $('Declined').first().json.ledger.decision }}",
+            "approver": "={{ $('Declined').first().json.ledger.approver }}",
+            "result": "={{ $('Declined').first().json.ledger.result }}",
+            "approval_id": "={{ $('Declined').first().json.ledger.approval_id }}",
+            "input_tokens": "={{ $('Declined').first().json.ledger.input_tokens }}",
+            "output_tokens": "={{ $('Declined').first().json.ledger.output_tokens }}",
+            "cost_usd": "={{ $('Declined').first().json.ledger.cost_usd }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "at",
+              "displayName": "at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "session",
+              "displayName": "session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "asked_by",
+              "displayName": "asked_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "approver",
+              "displayName": "approver",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "approval_id",
+              "displayName": "approval_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_tokens",
+              "displayName": "input_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "output_tokens",
+              "displayName": "output_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "cost_usd",
+              "displayName": "cost_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eb8ab5a5-07a7-7d63-cfee-9aae436879e6",
+      "name": "Tell the channel: decline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Declined').first().json.notice }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "a74c918e-ee63-f21a-5b54-40c398f9c0bd",
+      "name": "How approval works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -560
+      ],
+      "parameters": {
+        "content": "## A person approves the exact action\nThe write tool checked the rules and queued this. The office gets an email listing every field that will run, with **Approve** and **Decline** buttons; this execution waits on them. Only an approval runs the side effect, and the result goes to the ledger and the channel.",
+        "width": 980,
+        "height": 360,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "When a write is queued": {
+      "main": [
+        [
+          {
+            "node": "The request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "The request": {
+      "main": [
+        [
+          {
+            "node": "Approval email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval email": {
+      "main": [
+        [
+          {
+            "node": "Ask the office and wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the office and wait": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Which action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Declined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which action": {
+      "main": [
+        [
+          {
+            "node": "Place the order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move the job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Issue the credit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Place the order": {
+      "main": [
+        [
+          {
+            "node": "Approved and done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move the job": {
+      "main": [
+        [
+          {
+            "node": "Approved and done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Issue the credit": {
+      "main": [
+        [
+          {
+            "node": "Approved and done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the text": {
+      "main": [
+        [
+          {
+            "node": "Approved and done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved and done": {
+      "main": [
+        [
+          {
+            "node": "Record the approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record the approval": {
+      "main": [
+        [
+          {
+            "node": "Ledger: approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ledger: approval": {
+      "main": [
+        [
+          {
+            "node": "Tell the channel: approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Declined": {
+      "main": [
+        [
+          {
+            "node": "Record the decline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record the decline": {
+      "main": [
+        [
+          {
+            "node": "Ledger: decline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ledger: decline": {
+      "main": [
+        [
+          {
+            "node": "Tell the channel: decline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

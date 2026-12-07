@@ -1,0 +1,15 @@
+{
+  "name": "n8n-ops-agent",
+  "version": "1.0.0",
+  "description": "A Claude operations agent inside n8n whose tools are n8n workflows. Reads run freely, writes wait for a person, every call is logged, and the read tools are also served over MCP.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "standins": "node standins/server.mjs",
+    "build": "node scripts/build-workflows.mjs",
+    "provision": "node scripts/provision.mjs"
+  }
+}

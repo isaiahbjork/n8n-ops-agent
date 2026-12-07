@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "ridgeline-ops": { "type": "http", "url": "http://localhost:47678/mcp/ridgeline-ops" }
+  }
+}

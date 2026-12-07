@@ -1,0 +1,23 @@
+[
+ {
+  "name": "Dana Whitfield",
+  "role": "tech",
+  "van": "V2",
+  "phone": "+16145550121",
+  "email": "dana@ridgeline.example"
+ },
+ {
+  "name": "Marcus Ortiz",
+  "role": "tech",
+  "van": "V3",
+  "phone": "+16145550133",
+  "email": "marcus@ridgeline.example"
+ },
+ {
+  "name": "Priya Shah",
+  "role": "dispatcher",
+  "van": "",
+  "phone": "+16145550100",
+  "email": "office@ridgeline.example"
+ }
+]

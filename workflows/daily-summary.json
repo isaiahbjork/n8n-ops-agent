@@ -1,0 +1,151 @@
+{
+  "name": "Ridgeline · Daily ledger summary",
+  "nodes": [
+    {
+      "id": "5b62aa15-8b18-e6e5-1aed-0cd3c02a0ab1",
+      "name": "Every evening",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * 1-6"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bba724b8-6040-1688-e4c1-cc784eb59abb",
+      "name": "Send it now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ops/summary",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "7c8915a4-733b-8c19-1e62-7f54986a4e53"
+    },
+    {
+      "id": "781706d9-86e9-8a6a-1309-9a61eafe454e",
+      "name": "Ledger",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ops_ledger"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ce48af2d-3fba-8611-4f1b-134e41e7eb96",
+      "name": "Summarise the day",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.at);\nlet asked = null;\ntry { asked = $('Send it now').first().json.body?.day; } catch { /* the schedule fired, not the webhook */ }\nconst day = asked || new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });\nconst today = rows.filter(r => new Date(r.at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) === day);\nconst count = d => today.filter(r => r.decision === d).length;\nconst turns = today.filter(r => r.tool === '(agent turn)');\nconst byTool = {}; for (const r of today.filter(r => r.tool !== '(agent turn)')) byTool[r.tool] = (byTool[r.tool] ?? 0) + 1;\nconst esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));\nconst decided = today.filter(r => ['approved and done', 'declined', 'refused by the rules'].includes(r.decision));\nconst html = `<h2 style=\"font-family:sans-serif\">Ops agent, ${day}</h2><p style=\"font-family:sans-serif\">${turns.length} conversations turns · ${count('ran')} lookups · ${count('waiting for approval')} approvals requested · ${count('approved and done')} approved · ${count('declined')} declined · ${count('refused by the rules')} refused by the rules</p>\n<table style=\"font-family:sans-serif;font-size:13px\">${decided.map(r => `<tr><td>${esc(r.at.slice(11, 16))}</td><td>${esc(r.asked_by)}</td><td>${esc(r.tool)}</td><td><b>${esc(r.decision)}</b></td><td>${esc(r.approver)}</td></tr>`).join('')}</table>\n<p style=\"font-family:sans-serif;color:#666\">Calls by tool: ${esc(Object.entries(byTool).map(([k, v]) => k + ' ' + v).join(', ') || 'none')}</p>`;\nreturn [{ json: { day, html, subject: `Ops agent ledger, ${day}: ${count('waiting for approval')} approvals requested, ${count('approved and done')} done` } }];"
+      }
+    },
+    {
+      "id": "fb26af23-6e1c-18b2-cdf4-c3fcb790be32",
+      "name": "Email the owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "Ridgeline Ops Agent <ops@ridgeline.example>",
+        "toEmail": "owner@ridgeline.example",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every evening": {
+      "main": [
+        [
+          {
+            "node": "Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send it now": {
+      "main": [
+        [
+          {
+            "node": "Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ledger": {
+      "main": [
+        [
+          {
+            "node": "Summarise the day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise the day": {
+      "main": [
+        [
+          {
+            "node": "Email the owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
