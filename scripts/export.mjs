@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { n8nClient, readEnv, root } from './n8n-api.mjs';
 import { costUsd, MODEL } from '../src/prompt.js';
+import { CASES } from '../src/evals.js';
 
 const env = readEnv();
 const n8n = await n8nClient();
@@ -75,8 +76,8 @@ write('channel.json', channel.filter(p => p.at >= sessionStart));
 write('side-effects.json', { orders: since(effects.orders), credits: since(effects.credits), texts: since(effects.texts) });
 
 const total = xs => ({ turns: xs.length, model_calls: xs.reduce((a, t) => a + t.model_calls, 0), input_tokens: xs.reduce((a, t) => a + t.input_tokens, 0), output_tokens: xs.reduce((a, t) => a + t.output_tokens, 0), cost_usd: Math.round(xs.reduce((a, t) => a + t.cost_usd, 0) * 10000) / 10000 });
-const evalRun = turns.filter(t => t.channel === 'evaluation').slice(-25);
-const session = turns.filter(t => t.channel === 'channel' && t.session.endsWith('2026-12-07'));
+const evalRun = turns.filter(t => t.channel === 'evaluation').slice(-CASES.length);
+const session = turns.filter(t => t.channel === 'slack');
 const summary = { model, evaluation: total(evalRun), channel_session: total(session), all_recorded_turns: total(turns), approvals: approvals.length, approvals_decided: approvals.filter(a => a.status !== 'waiting').length, ledger_rows: ledger.length };
 write('summary.json', summary);
 console.log(JSON.stringify(summary, null, 2));

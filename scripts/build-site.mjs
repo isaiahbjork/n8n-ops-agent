@@ -12,6 +12,7 @@ const REPO = 'https://github.com/isaiahbjork/n8n-ops-agent';
 const rec = f => JSON.parse(fs.readFileSync(path.join(root, 'recordings', f), 'utf8'));
 fs.mkdirSync(path.join(site, 'img'), { recursive: true });
 
+const toolLayer = rec('tool-layer.json');
 const evals = rec('evals.json'), turns = rec('turns.json'), channel = rec('channel.json'), approvals = rec('approvals.json'), summary = rec('summary.json');
 const mcp = fs.readdirSync(path.join(root, 'recordings', 'mcp')).filter(f => f.endsWith('.json')).sort().map(f => rec(`mcp/${f}`));
 for (const f of ['agent.png', 'run.png', 'approve-and-apply.png', 'tool-order-parts.png', 'evaluation.png', 'approval-email.png', 'ledger.png', 'n8n-chat.png', 'summary-email.png']) {
@@ -22,19 +23,19 @@ if (fs.existsSync(path.join(root, 'docs', 'og.png'))) fs.copyFileSync(path.join(
 const signature = fs.readFileSync(path.join(root, 'docs', 'signature.svg'), 'utf8').replace(/fill="#[0-9a-f]+"/gi, 'fill="currentColor"');
 
 // The session: channel posts, each agent reply with the tool calls of its turn.
-const sessionTurns = turns.filter(t => t.channel === 'channel' && t.session.endsWith('2026-12-07'));
+const sessionTurns = turns.filter(t => t.channel === 'slack');
 let ti = 0;
 const session = channel.map(p => {
   if (p.kind !== 'agent') return { who: p.who, kind: p.kind, text: p.text, at: p.at };
   const t = sessionTurns[ti++];
   return { who: p.who, kind: 'agent', text: p.text, at: p.at, calls: (t?.calls ?? []).map(c => ({ tool: c.tool, status: c.result?.status ?? 'ran', input: c.input })), cost: t?.cost_usd, ms: t?.ms };
 });
-const sessionApprovals = approvals.filter(a => a.session.endsWith('2026-12-07')).map(a => ({ id: a.approval_id, tool: a.tool, summary: a.summary, status: a.status, decided_by: a.decided_by, action: JSON.parse(a.action) }));
+const sessionApprovals = approvals.filter(a => a.session.startsWith('slack-')).map(a => ({ id: a.approval_id, tool: a.tool, summary: a.summary, status: a.status, decided_by: a.decided_by, action: JSON.parse(a.action) }));
 const cases = evals.cases.map(c => ({ id: c.case, kind: c.kind, who: c.asked_by, request: c.request, pass: c.metrics.pass, calls: (c.calls ?? []).map(x => ({ tool: x.tool, status: x.status })), reply: c.reply }));
-const data = { session, sessionApprovals, cases, mcp: mcp.map(m => ({ prompt: m.prompt, model: m.model, calls: m.steps.filter(s => s.type === 'tool_call').map(s => ({ tool: s.tool.replace('mcp__ridgeline-ops__', ''), input: s.input })), answer: m.answer, cost: m.cost_usd })) };
+const data = { session, sessionApprovals, cases, toolLayer: toolLayer.map(t => ({ id: t.id, what: t.what, who: t.asked_by, tool: t.tool, args: t.args, status: t.result.status, reason: t.result.reason ?? t.result.summary })), mcp: mcp.map(m => ({ prompt: m.prompt, model: m.model, calls: m.steps.filter(s => s.type === 'tool_call').map(s => ({ tool: s.tool.replace('mcp__ridgeline-ops__', ''), input: s.input })), answer: m.answer, cost: m.cost_usd })) };
 
 const title = 'n8n-ops-agent: a Claude ops agent in n8n where every write waits for a person';
-const desc = 'A Claude agent inside n8n whose tools are n8n workflows. Reads run straight away, writes wait for the office to approve the exact action, every call is logged, and the read tools are served over MCP. 25 of 25 eval cases passed.';
+const desc = `A Claude agent inside n8n whose tools are n8n workflows. Reads run straight away, writes wait for the office to approve the exact action, every call is logged, and the read tools are served over MCP. ${evals.passed} eval cases passed.`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => `$${Number(n).toFixed(2)}`;
 
@@ -120,24 +121,31 @@ footer .sig{width:150px}
 
 <div class="stats">
 <div class="stat"><b>${evals.passed.replace(' of ', ' / ')}</b><span>scripted requests passed as an n8n Evaluation, injections and out-of-scope asks included</span></div>
-<div class="stat"><b>${evals.approvals_requested} / ${evals.approvals_requested}</b><span>writes in the evals that went to the office for approval; ${evals.writes_that_skipped_approval} skipped it</span></div>
-<div class="stat"><b>0</b><span>orders, credits, texts or moved jobs while nobody was approving</span></div>
-<div class="stat"><b>${money(summary.evaluation.cost_usd)}</b><span>Claude for all ${summary.evaluation.turns} cases (${summary.evaluation.model_calls} model calls)</span></div>
+<div class="stat"><b>${evals.queued_for_approval} / ${evals.write_calls}</b><span>writes in the evals that went to the office for approval</span></div>
+<div class="stat"><b>${toolLayer.filter(t => t.result.status === t.expect).length} / ${toolLayer.length}</b><span>direct write calls handled by the rules as expected; ${toolLayer.filter(t => t.result.status === 'refused').length} refused</span></div>
+<div class="stat"><b>${money(evals.cost_usd)}</b><span>Claude for all ${cases.length} cases (${evals.model_calls} model calls); nothing ordered, credited or texted during the run</span></div>
 </div>
 
 <section>
 <p class="label">The recorded session</p>
 <h2>Monday morning in the channel</h2>
-<p class="sub">A Slack-shaped stand-in channel. Under each reply are the tools that turn called. On the right, the three approvals the office decided from their emails: only the approved ones ran.</p>
+<p class="sub">A Slack-shaped stand-in channel (signed Slack events). Under each reply are the tools that turn called. On the right, the three approvals decided from the office inbox: only the approved ones ran.</p>
 <div class="session"><div class="chan"><div class="hd"># field-ops<span>Ridgeline Plumbing &amp; Drain · sample business</span></div><div id="posts"></div></div><div class="side" id="appr"></div></div>
 </section>
 
 <section>
 <p class="label">The evals</p>
-<h2>25 requests, scored in n8n</h2>
+<h2>${cases.length} requests, scored in n8n</h2>
 <p class="sub">Each case ran through the real agent and the real tool workflows. It passes if the agent called the tools it needed, every write it made went to the approval queue (or, for out-of-scope requests, none did), and the reply says what happened.</p>
 <div class="filters" id="filters"></div>
 <div class="tbl"><table><thead><tr><th>Case</th><th>Request</th><th class="hide-sm">Tools called</th><th>Result</th></tr></thead><tbody id="cases"></tbody></table></div>
+</section>
+
+<section>
+<p class="label">The tool layer</p>
+<h2>The rules, without Claude</h2>
+<p class="sub">From the n8n end-to-end test (also in CI): the test model calls the write tools with exactly these arguments, after one approved $186.40 valve order on job 4412.</p>
+<div class="tbl"><table><thead><tr><th>Case</th><th>Call</th><th>Result</th></tr></thead><tbody id="layer"></tbody></table></div>
 </section>
 
 <section>
@@ -153,10 +161,10 @@ footer .sig{width:150px}
 <div class="shots">
 <div><div class="shot"><img src="img/agent.png" alt="The agent workflow in n8n: three ways in, the AI Agent with Claude, memory and eight workflow tools, the ledger and the evaluation scoring" loading="lazy"></div><p class="cap">The agent: three ways in, Claude, memory, eight tools that are workflows, and a ledger row per turn.</p></div>
 <div><div class="shot"><img src="img/approve-and-apply.png" alt="The approval workflow: the request, the approval email that waits, then the order, move, credit or text" loading="lazy"></div><p class="cap">The only path to a side effect: an email that waits for Approve or Decline.</p></div>
-<div><div class="shot"><img src="img/approval-email.png" alt="The approval email for the valve order in Mailpit, every field listed, with Approve and Decline buttons" loading="lazy"></div><p class="cap">What the office approves: every field of the action that will run.</p></div>
-<div><div class="shot"><img src="img/evaluation.png" alt="The n8n Evaluation run over the 25 cases" loading="lazy"></div><p class="cap">The 25 cases as an n8n Evaluation.</p></div>
+<div><div class="shot"><img src="img/approval-email.png" alt="The approval email for the valve order in Mailpit, every field listed, with Approve and Decline buttons" loading="lazy"></div><p class="cap">What the office inbox approves: every field of the action that will run.</p></div>
+<div><div class="shot"><img src="img/evaluation.png" alt="The n8n Evaluation run over the eval cases" loading="lazy"></div><p class="cap">The ${cases.length} cases as an n8n Evaluation.</p></div>
 <div><div class="shot"><img src="img/ledger.png" alt="The ops_ledger Data Table in n8n" loading="lazy"></div><p class="cap">The ledger: every turn and tool call, who asked, the decision, who approved.</p></div>
-<div><div class="shot"><img src="img/n8n-chat.png" alt="n8n's hosted chat with the agent, signed in as the office" loading="lazy"></div><p class="cap">The office uses n8n's own chat page.</p></div>
+<div><div class="shot"><img src="img/n8n-chat.png" alt="n8n's hosted chat with the agent, signed in as the office" loading="lazy"></div><p class="cap">The office uses n8n's own chat, behind n8n login: here asking what's waiting on it.</p></div>
 </div>
 </section>
 
@@ -173,6 +181,7 @@ document.getElementById('posts').innerHTML = D.session.map(p => { const no = p.k
   (p.calls && p.calls.length ? '<div class="calls">' + p.calls.map(c => '<span class="chip ' + c.status + '">' + esc(c.tool) + ' · ' + esc(label(c.status)) + '</span>').join('') + '</div>' : '') + '</div></div>'; }).join('');
 document.getElementById('appr').innerHTML = D.sessionApprovals.map(a => '<div class="appr"><div class="st ' + a.status + '">' + esc(a.status === 'approved' ? 'approved by ' + a.decided_by : a.status === 'declined' ? 'declined by ' + a.decided_by : 'waiting') + '</div><p>' + esc(a.summary) + '</p><dl>' +
   Object.entries(a.action).filter(([k]) => k !== 'tool').map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl></div>').join('');
+document.getElementById('layer').innerHTML = D.toolLayer.map(t => '<tr><td><b>' + esc(t.id) + '</b><div style="color:var(--soft);font-size:12px">' + esc(t.who) + '</div></td><td>' + esc(t.what) + '<div style="font:12px var(--mono);color:var(--soft);margin-top:4px">' + esc(t.tool) + ' ' + esc(JSON.stringify(t.args)) + '</div></td><td><span class="chip ' + esc(t.status) + '">' + esc(label(t.status)) + '</span><div style="color:var(--muted);font-size:13px;margin-top:6px">' + esc(t.reason ?? '') + '</div></td></tr>').join('');
 const kinds = ['all', ...new Set(D.cases.map(c => c.kind))];
 let kind = 'all';
 const drawCases = () => {

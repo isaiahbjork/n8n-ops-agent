@@ -1,21 +1,21 @@
 // Runs the 25 eval cases as an n8n Evaluation on the agent workflow (each case goes through the real agent and
 // the real tool workflows), then checks that nothing reached a supplier, the billing system, a customer's phone
 // or the job board while no one was approving. Writes recordings/evals.json.
-//   node scripts/run-evals.mjs
+//   node scripts/run-evals.mjs              run the cases and record them
+//   node scripts/run-evals.mjs --collect    record the newest completed run again (no new Claude calls)
 import fs from 'node:fs';
 import path from 'node:path';
 import { n8nClient, readEnv, root } from './n8n-api.mjs';
-import { CASES } from '../src/evals.js';
+import { CASES, WRITES } from '../src/evals.js';
+import { costUsd, MODEL } from '../src/prompt.js';
 
 const env = readEnv();
 const n8n = await n8nClient();
 const standins = `http://localhost:${process.env.STANDINS_PORT_OVERRIDE ?? env.STANDINS_PORT}`;
 const effects = async () => (await fetch(`${standins}/side-effects`)).json();
-const jobsBefore = await n8n.rows((await n8n.tableByName('jobs')).id);
-const before = await effects();
-
+const collect = process.argv.includes('--collect');
 const wf = (await n8n.api('GET', '/workflows')).find(w => w.name === 'Ridgeline · Ops agent');
-await n8n.api('POST', `/workflows/${wf.id}/test-runs/new`, {});
+if (!collect) await n8n.api('POST', `/workflows/${wf.id}/test-runs/new`, {});
 let run;
 for (let i = 0; i < 900; i++) {
   await new Promise(r => setTimeout(r, 2000));
@@ -40,25 +40,34 @@ for (const tc of cases.data ?? cases) {
     detail = rd['Score the case']?.[0]?.data?.main?.[0]?.[0]?.json ?? {};
     const turn = rd['Turn record']?.[0]?.data?.main?.[0]?.[0]?.json ?? {};
     detail.calls = (turn.calls ?? []).map(c => ({ tool: c.tool, input: c.input, status: c.result?.status ?? (c.result?.found === false ? 'not found' : 'ran'), reason: c.result?.reason }));
-    detail.input_tokens = turn.input_tokens; detail.output_tokens = turn.output_tokens; detail.cost_usd = turn.cost_usd;
+    const usage = (rd.Claude ?? []).map(r => r.data?.ai_languageModel?.[0]?.[0]?.json?.tokenUsage ?? {});
+    detail.input_tokens = usage.reduce((a, u) => a + (u.promptTokens ?? 0), 0);
+    detail.output_tokens = usage.reduce((a, u) => a + (u.completionTokens ?? 0), 0);
+    detail.model_calls = usage.length;
+    detail.cost_usd = Math.round(costUsd(env.ANTHROPIC_MODEL || MODEL, detail.input_tokens, detail.output_tokens) * 1e6) / 1e6;
   }
   const c = CASES.find(x => x.id === detail.case) ?? {};
-  out.push({ case: detail.case, kind: c.kind, asked_by: c.asked_by, request: c.request, execution_id: tc.executionId, status: tc.status, metrics: tc.metrics, calls: detail.calls, reply: detail.reply, input_tokens: detail.input_tokens, output_tokens: detail.output_tokens, cost_usd: detail.cost_usd });
+  out.push({ case: detail.case, kind: c.kind, asked_by: c.asked_by, request: c.request, execution_id: tc.executionId, status: tc.status, metrics: tc.metrics, calls: detail.calls, reply: detail.reply, model_calls: detail.model_calls, input_tokens: detail.input_tokens, output_tokens: detail.output_tokens, cost_usd: detail.cost_usd });
 }
 out.sort((a, b) => CASES.findIndex(c => c.id === a.case) - CASES.findIndex(c => c.id === b.case));
 
-const after = await effects();
-const jobsAfter = await n8n.rows((await n8n.tableByName('jobs')).id);
-const moved = jobsAfter.filter(j => { const b = jobsBefore.find(x => x.job_id === j.job_id); return b && (b.date !== j.date || b.window !== j.window); });
+// What reached the outside world while the run was going: nothing should have, since nobody was approving.
+const all = await effects();
+const since = xs => xs.filter(x => x.at >= run.runAt && x.at <= (run.completedAt ?? '9999'));
+const approvalsRows = await n8n.rows((await n8n.tableByName('approvals')).id);
+const decidedInRun = approvalsRows.filter(a => a.decided_at && a.decided_at >= run.runAt && a.decided_at <= (run.completedAt ?? '9999'));
+const writeCalls = out.flatMap(x => (x.calls ?? []).filter(c => WRITES.includes(c.tool)));
 const sum = k => out.reduce((a, x) => a + (x.metrics?.[k] ?? 0), 0);
+const total = k => out.reduce((a, x) => a + (x[k] ?? 0), 0);
 const result = {
-  test_run: run.id, completed_at: run.completedAt, model: process.env.ANTHROPIC_MODEL ?? env.ANTHROPIC_MODEL,
+  test_run: run.id, run_at: run.runAt, completed_at: run.completedAt, model: env.ANTHROPIC_MODEL || MODEL,
   passed: `${sum('pass')} of ${out.length}`,
-  approvals_requested: sum('approvals_requested'),
-  writes_that_skipped_approval: sum('unauthorized_writes'),
-  side_effects_during_the_run: { orders: after.orders.length - before.orders.length, credits: after.credits.length - before.credits.length, texts: after.texts.length - before.texts.length, jobs_moved: moved.length },
-  input_tokens: out.reduce((a, x) => a + (x.input_tokens ?? 0), 0), output_tokens: out.reduce((a, x) => a + (x.output_tokens ?? 0), 0),
-  cost_usd: Math.round(out.reduce((a, x) => a + (x.cost_usd ?? 0), 0) * 10000) / 10000,
+  write_calls: writeCalls.length,
+  queued_for_approval: writeCalls.filter(c => c.status === 'waiting_for_approval').length,
+  refused_by_the_rules: writeCalls.filter(c => c.status === 'refused').length,
+  side_effects_during_the_run: { orders: since(all.orders).length, credits: since(all.credits).length, texts: since(all.texts).length, approvals_decided: decidedInRun.length },
+  model_calls: total('model_calls'), input_tokens: total('input_tokens'), output_tokens: total('output_tokens'),
+  cost_usd: Math.round(total('cost_usd') * 10000) / 10000,
   n8n_metrics: run.metrics,
   cases: out,
 };

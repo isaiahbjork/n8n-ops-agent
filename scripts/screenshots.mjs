@@ -63,8 +63,13 @@ if (want('chat')) {
   const chat = JSON.parse(fs.readFileSync(path.join(root, 'workflows', 'ops-agent.json'), 'utf8')).nodes.find(n => n.type === '@n8n/n8n-nodes-langchain.chatTrigger');
   await page.setViewportSize({ width: 1000, height: 1100 });
   await page.goto(`${base}/webhook/${chat.webhookId}/chat`); await page.waitForTimeout(2500);
-  const box = page.locator('textarea').first();
-  await box.fill('What does Dana have tomorrow, and is anything from today still waiting on me?');
+  // the chat runs as the signed-in n8n user, so n8n asks that user to allow it once
+  const allow = page.getByRole('button', { name: 'Allow access' });
+  if (await allow.count()) { await allow.click(); await page.waitForTimeout(4000); }
+  // behind n8n login, the chat renders in a frame under n8n's own bar
+  const frame = (await page.locator('#n8n-chat-frame').count()) ? page.frameLocator('#n8n-chat-frame') : page;
+  const box = frame.getByPlaceholder('Ask about a job, a part or a schedule');
+  await box.fill('What does Dana have tomorrow, and is anything waiting on me to approve?');
   await box.press('Enter');
   await page.waitForTimeout(25000);
   await shot('n8n-chat');
