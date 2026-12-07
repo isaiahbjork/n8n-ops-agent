@@ -163,8 +163,8 @@ footer .sig{width:150px}
 <div><div class="shot"><img src="img/approve-and-apply.png" alt="The approval workflow: the request, the approval email that waits, then the order, move, credit or text" loading="lazy"></div><p class="cap">The only path to a side effect: an email that waits for Approve or Decline.</p></div>
 <div><div class="shot"><img src="img/approval-email.png" alt="The approval email for the valve order in Mailpit, every field listed, with Approve and Decline buttons" loading="lazy"></div><p class="cap">What the office inbox approves: every field of the action that will run.</p></div>
 <div><div class="shot"><img src="img/evaluation.png" alt="The n8n Evaluation run over the eval cases" loading="lazy"></div><p class="cap">The ${cases.length} cases as an n8n Evaluation.</p></div>
-<div><div class="shot"><img src="img/ledger.png" alt="The ops_ledger Data Table in n8n" loading="lazy"></div><p class="cap">The ledger: every turn and tool call, who asked, the decision, who approved.</p></div>
-<div><div class="shot"><img src="img/n8n-chat.png" alt="n8n's hosted chat with the agent, signed in as the office" loading="lazy"></div><p class="cap">The office uses n8n's own chat, behind n8n login: here asking what's waiting on it.</p></div>
+<div><div class="shot"><img src="img/ledger.png" alt="The ops_ledger Data Table in n8n" loading="lazy"></div><p class="cap">The ledger: every turn and tool call, who asked, the decision, the approving inbox.</p></div>
+<div><div class="shot"><img src="img/n8n-chat.png" alt="n8n's hosted chat with the agent, signed in as the office" loading="lazy"></div><p class="cap">The office uses n8n's own chat, behind n8n login: here asking about tomorrow and what's waiting on it.</p></div>
 </div>
 </section>
 
@@ -179,8 +179,10 @@ const initials = n => n.split(' ').map(w => w[0].toUpperCase()).join('').slice(0
 const label = s => ({ waiting_for_approval: 'waiting for approval', refused: 'refused by the rules', ran: 'ran' }[s] ?? s);
 document.getElementById('posts').innerHTML = D.session.map(p => { const no = p.kind === 'notice' && /^Declined/.test(p.text); return '<div class="post ' + p.kind + (no ? ' declined' : '') + '"><div class="av ' + p.kind + (no ? ' declined' : '') + '">' + (p.kind === 'notice' ? (no ? '✕' : '✓') : esc(initials(p.who))) + '</div><div><div class="who"><b>' + esc(p.kind === 'notice' ? 'Approvals' : p.who) + '</b><span>' + esc(p.at.slice(11, 16)) + ' UTC</span></div><div class="msg">' + plain(p.text) + '</div>' +
   (p.calls && p.calls.length ? '<div class="calls">' + p.calls.map(c => '<span class="chip ' + c.status + '">' + esc(c.tool) + ' · ' + esc(label(c.status)) + '</span>').join('') + '</div>' : '') + '</div></div>'; }).join('');
-document.getElementById('appr').innerHTML = D.sessionApprovals.map(a => '<div class="appr"><div class="st ' + a.status + '">' + esc(a.status === 'approved' ? 'approved by ' + a.decided_by : a.status === 'declined' ? 'declined by ' + a.decided_by : 'waiting') + '</div><p>' + esc(a.summary) + '</p><dl>' +
-  Object.entries(a.action).filter(([k]) => k !== 'tool').map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl></div>').join('');
+const LABELS = { job_id: 'Job', sku: 'SKU', name: 'Part', qty: 'Quantity', unit_price: 'Unit price', total: 'Total', supplier: 'Supplier', deliver_to: 'Deliver to', from: 'Now booked', date: 'New date', window: 'New window', customer: 'Customer', customer_id: 'Customer id', amount_usd: 'Credit', reason: 'Reason', to: 'Text to', message: 'Message' };
+const shown = (k, v) => ['unit_price', 'total', 'amount_usd'].includes(k) ? '$' + Number(v).toFixed(2) : String(v);
+document.getElementById('appr').innerHTML = D.sessionApprovals.map(a => '<div class="appr"><div class="st ' + a.status + '">' + esc(a.status === 'approved' ? 'approved · office inbox' : a.status === 'declined' ? 'declined · office inbox' : a.status) + '</div><p>' + esc(a.summary) + '</p><dl>' +
+  Object.entries(a.action).filter(([k]) => k !== 'tool').map(([k, v]) => '<dt>' + esc(LABELS[k] ?? k) + '</dt><dd>' + esc(shown(k, v)) + '</dd>').join('') + '</dl></div>').join('');
 document.getElementById('layer').innerHTML = D.toolLayer.map(t => '<tr><td><b>' + esc(t.id) + '</b><div style="color:var(--soft);font-size:12px">' + esc(t.who) + '</div></td><td>' + esc(t.what) + '<div style="font:12px var(--mono);color:var(--soft);margin-top:4px">' + esc(t.tool) + ' ' + esc(JSON.stringify(t.args)) + '</div></td><td><span class="chip ' + esc(t.status) + '">' + esc(label(t.status)) + '</span><div style="color:var(--muted);font-size:13px;margin-top:6px">' + esc(t.reason ?? '') + '</div></td></tr>').join('');
 const kinds = ['all', ...new Set(D.cases.map(c => c.kind))];
 let kind = 'all';

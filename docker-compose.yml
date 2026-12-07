@@ -24,6 +24,9 @@ services:
       N8N_SECURE_COOKIE: "false"
       WEBHOOK_URL: http://localhost:47678/
       OPS_TODAY: "2026-12-07"
+      SLACK_SIGNING_SECRET: standin-signing-secret
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_DEFAULT_BINARY_DATA_MODE: default
       # https://api.anthropic.com with a key; without one the stand-in answers with the test model
       ANTHROPIC_BASE_URL: http://host.docker.internal:47710
       ANTHROPIC_MODEL: claude-sonnet-5-5

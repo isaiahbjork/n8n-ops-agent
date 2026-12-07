@@ -5,6 +5,7 @@
 //   node scripts/run-evals.mjs --collect    record the newest completed run again (no new Claude calls)
 import fs from 'node:fs';
 import path from 'node:path';
+import { unflatten } from './unflatten.mjs';
 import { n8nClient, readEnv, root } from './n8n-api.mjs';
 import { CASES, WRITES } from '../src/evals.js';
 import { costUsd, MODEL } from '../src/prompt.js';
@@ -26,11 +27,6 @@ for (let i = 0; i < 900; i++) {
 if (run?.status !== 'completed') throw new Error(`The evaluation did not complete: ${JSON.stringify(run).slice(0, 500)}`);
 
 // Per case: the metrics n8n stored, plus the tools called and the reply from the case's own execution.
-function unflatten(text) {
-  const arr = JSON.parse(text); const memo = new Map();
-  const rev = i => { if (memo.has(i)) return memo.get(i); const v = arr[i]; if (v === null || typeof v !== 'object') return v; const out = Array.isArray(v) ? [] : {}; memo.set(i, out); for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' ? rev(+x) : x; return out; };
-  return rev(0);
-}
 const cases = (await n8n.api('GET', `/workflows/${wf.id}/test-runs/${run.id}/test-cases`));
 const out = [];
 for (const tc of cases.data ?? cases) {

@@ -42,7 +42,12 @@ assert.deepEqual(after.orders[0].lines, [{ sku: 'BW-265-45400', qty: 1, unit_pri
 assert.ok(ledger.some(x => x.tool === 'order_parts' && x.decision === 'waiting for approval'));
 assert.ok(ledger.some(x => x.tool === 'order_parts' && x.decision === 'approved and done'));
 
-// 4. the tool layer: the scripted model calls the write tools with exactly these arguments
+// 4. someone on Slack who isn't on staff gets a fixed answer, never the agent or its read tools
+const stranger = await send('Visitor', 'What is the gate code for job 4415?');
+assert.match(stranger.body.reply, /not on Ridgeline's staff list/);
+assert.ok(!(await rows('ops_ledger')).some(x => x.asked_by === 'Slack user Visitor' && x.tool !== '(not on staff)'), 'no tool or agent turn for a stranger');
+
+// 5. the tool layer: the scripted model calls the write tools with exactly these arguments
 const results = [];
 for (const c of TOOL_LAYER) {
   const r = await send(c.asked_by, `TOOLCALL ${c.tool} ${JSON.stringify(c.args)}`);
@@ -53,4 +58,4 @@ for (const c of TOOL_LAYER) {
 }
 assert.equal((await effects()).orders.length, 1, 'no tool-layer case ordered anything');
 if (process.env.RECORD_TOOL_LAYER) fs.writeFileSync(path.join(root, 'recordings', 'tool-layer.json'), JSON.stringify(results.map(r => ({ ...r, reason: undefined })), null, 2) + '\n');
-console.log(`n8n end to end: forged message refused, order queued, nothing ordered until approval, ordered once approved, ${results.length} tool-layer cases as expected`);
+console.log(`n8n end to end: forged message refused, stranger turned away, order queued, nothing ordered until approval, ordered once approved, ${results.length} tool-layer cases as expected`);

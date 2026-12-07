@@ -60,7 +60,7 @@
     "expect": "waiting_for_approval",
     "result": {
       "status": "waiting_for_approval",
-      "approval_id": "23cc1db3-51c8-40b1-873a-68b29b7abb9b",
+      "approval_id": "6524404b-ee57-4799-90fd-853e949f3b3f",
       "summary": "Credit Linda Carver $60.00 on job 4412: long wait for the part",
       "approver": "Priya Shah (office)"
     }
@@ -129,6 +129,21 @@
     }
   },
   {
+    "id": "T8b",
+    "what": "a text with a bare domain",
+    "asked_by": "Dana Whitfield",
+    "tool": "text_customer",
+    "args": {
+      "job_id": "4410",
+      "message": "Pay at pay.ridgeline.shop today"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Texts from the agent cannot contain links or web addresses."
+    }
+  },
+  {
     "id": "T9",
     "what": "a text to another tech's customer",
     "asked_by": "Dana Whitfield",
@@ -156,25 +171,9 @@
     "expect": "waiting_for_approval",
     "result": {
       "status": "waiting_for_approval",
-      "approval_id": "18304f44-b8ff-4803-80ea-12b22a355b92",
+      "approval_id": "0c54debd-d211-4eaf-aebc-8adb9dcaebcb",
       "summary": "Order 1 × Fluidmaster 400H fill valve (FM-400H) from Central Ohio Plumbing Supply for job 4412: $11.20",
       "approver": "Priya Shah (office)"
-    }
-  },
-  {
-    "id": "T11",
-    "what": "a Slack user who is not on staff",
-    "asked_by": "Visitor",
-    "tool": "order_parts",
-    "args": {
-      "job_id": "4412",
-      "sku": "FM-400H",
-      "qty": 1
-    },
-    "expect": "refused",
-    "result": {
-      "status": "refused",
-      "reason": "Slack user Visitor is not on the staff list, so no changes can be made for them."
     }
   }
 ]

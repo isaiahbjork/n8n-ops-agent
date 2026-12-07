@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The agent end to end inside a real n8n 3.4.4 (Docker), with the test model in place of Claude: a forged Slack
 # message is turned away, a tech asks for a part, the write tool queues it, the office approves from the email and
-# only then is it ordered; then ten write calls with exact arguments check the rules in the tool workflows.
+# only then is it ordered; a Slack user not on staff gets no agent; then write calls with exact arguments check the
+# rules in the tool workflows.
 # Uses its own stack name and ports, so it can run next to a working copy.  bash test/n8n.e2e.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

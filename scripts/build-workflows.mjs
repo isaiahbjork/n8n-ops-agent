@@ -1,4 +1,4 @@
-// Generates the n8n workflows from code: the agent, its eight tool workflows, the approval workflow, the MCP
+// Generates the n8n workflows from code: the agent, its nine tool workflows, the approval workflow, the MCP
 // server for the read tools and the daily ledger email. The logic lives in src/*.js and is inlined into the
 // Code nodes, so the tests and the workflows run the same code.
 //   node scripts/build-workflows.mjs [--out DIR]
@@ -120,23 +120,28 @@ const check = __policy.checkWrite('${t.name}', args, { db, asked_by: call.asked_
 const ledger = ${ledgerOf};
 if (!check.ok) return [{ json: { allowed: false, ledger: ledger({ status: 'refused', reason: check.reason }, 'refused by the rules') } }];
 const approval_id = require('crypto').randomUUID();
-return [{ json: { allowed: true, approval: { approval_id, tool: '${t.name}', action: JSON.stringify(check.action), summary: check.summary, asked_by: call.asked_by, session: call.session, status: 'waiting', requested_at: new Date().toISOString(), decided_by: '', decided_at: '', result: '' },
+// An evaluation run queues the request as 'eval': it is recorded, but no email goes to the office and it doesn't
+// count against the caps, so a test can never be approved into a real order.
+const evaluation = call.channel === 'evaluation';
+return [{ json: { allowed: true, evaluation, approval: { approval_id, tool: '${t.name}', action: JSON.stringify(check.action), summary: check.summary, asked_by: call.asked_by, session: call.session, status: evaluation ? 'eval' : 'waiting', requested_at: new Date().toISOString(), decided_by: '', decided_at: '', result: '' },
   ledger: ledger({ status: 'waiting_for_approval', approval_id, summary: check.summary, approver: '${BUSINESS.office.name} (office)' }, 'waiting for approval', { approval_id }) } }];`) });
     wf.link(prev, 'Check the rules');
     ifNode(wf, 'Allowed?', [x + 220, 0], '={{ $json.allowed }}'); wf.link('Check the rules', 'Allowed?');
     wf.add('Queue for approval', 'n8n-nodes-base.dataTable', 1.1, [x + 440, -120], { resource: 'row', operation: 'insert', dataTableId: dt('approvals'), columns: insertRow(APPROVAL_COLS, Object.fromEntries(APPROVAL_COLS.map(([c]) => [c, `={{ $json.approval.${c} }}`]))), options: {} });
     wf.link('Allowed?', 'Queue for approval', 0);
-    wf.add('Ask the office', 'n8n-nodes-base.executeWorkflow', 1.2, [x + 660, -120], {
+    ifNode(wf, 'Real request?', [x + 660, -120], "={{ !$('Check the rules').first().json.evaluation }}");
+    wf.link('Queue for approval', 'Real request?');
+    wf.add('Ask the office', 'n8n-nodes-base.executeWorkflow', 1.2, [x + 880, -240], {
       source: 'database', workflowId: { __rl: true, mode: 'list', value: 'APPROVE_AND_APPLY', cachedResultName: 'Ridgeline · Approve and apply' },
       workflowInputs: { mappingMode: 'defineBelow', value: { approval_id: "={{ $json.approval_id }}" }, matchingColumns: [], schema: [column('approval_id')], attemptToConvertTypes: false, convertFieldsToString: false },
       mode: 'once', options: { waitForSubWorkflow: false },
     });
-    wf.link('Queue for approval', 'Ask the office');
-    wf.add('Waiting for approval', 'n8n-nodes-base.code', 2, [x + 880, -120], { jsCode: "// The approval runs on its own; the agent hears that it is waiting, not that it is done.\nreturn [{ json: { ledger: $('Check the rules').first().json.ledger } }];" });
-    wf.link('Ask the office', 'Waiting for approval');
-    ledgerNode(wf, [x + 1100, 0]);
+    wf.link('Real request?', 'Ask the office', 0);
+    wf.add('Waiting for approval', 'n8n-nodes-base.code', 2, [x + 1100, -120], { jsCode: "// The approval runs on its own; the agent hears that it is waiting, not that it is done.\nreturn [{ json: { ledger: $('Check the rules').first().json.ledger } }];" });
+    wf.link('Ask the office', 'Waiting for approval'); wf.link('Real request?', 'Waiting for approval', 1);
+    ledgerNode(wf, [x + 1320, 0]);
     wf.link('Waiting for approval', 'Ledger'); wf.link('Allowed?', 'Ledger', 1);
-    returnNode(wf, [x + 1320, 0]); wf.link('Ledger', 'Return to the agent');
+    returnNode(wf, [x + 1540, 0]); wf.link('Ledger', 'Return to the agent');
   }
   return wf.json();
 }
@@ -262,11 +267,20 @@ const me = STAFF.find(s => s.name === asked_by) ?? { name: asked_by || 'unknown'
 const today = $env.OPS_TODAY || new Date().toLocaleDateString('en-CA', { timeZone: '${BUSINESS.timezone}' });
 return [{ json: { asked_by: me.name, role: me.role, chatInput, sessionId, channel, today, eval_case: evalCase, system: __prompt.systemMessage({ asked_by: me.name, role: me.role, today }) } }];`) });
   ['Chat in n8n', 'Message from Slack', 'When fetching a dataset row'].forEach(t => wf.link(t, 'Who is asking'));
+  // Someone on Slack who isn't on the staff list gets a fixed answer, not the agent or its read tools.
+  ifNode(wf, 'On staff?', [360, 0], "={{ $json.role !== 'not on staff' }}");
+  wf.link('Who is asking', 'On staff?');
+  wf.add('Not on staff', 'n8n-nodes-base.code', 2, [480, -300], { jsCode: `const who = $input.first().json;
+const output = "Sorry, you're not on Ridgeline's staff list, so the ops agent can't help here. Ask the office to add you.";
+return [{ json: { output, ledger: { at: new Date().toISOString(), session: who.sessionId, asked_by: who.asked_by, channel: who.channel, tool: '(not on staff)', args: JSON.stringify({ message: who.chatInput }), decision: 'refused: not on staff', approver: '', result: JSON.stringify({ reply: output }), approval_id: '', input_tokens: 0, output_tokens: 0, cost_usd: 0 } } }];` });
+  wf.link('On staff?', 'Not on staff', 1);
+  wf.add('Ledger: not on staff', 'n8n-nodes-base.dataTable', 1.1, [700, -300], { resource: 'row', operation: 'insert', dataTableId: dt('ops_ledger'), columns: insertRow(LEDGER_COLS, Object.fromEntries(LEDGER_COLS.map(([c]) => [c, `={{ $json.ledger.${c} }}`]))), options: {} });
+  wf.link('Not on staff', 'Ledger: not on staff');
   wf.add('Ops agent', '@n8n/n8n-nodes-langchain.agent', 3.1, [480, 0], {
     promptType: 'define', text: '={{ $json.chatInput }}',
     options: { systemMessage: '={{ $json.system }}', maxIterations: 8, returnIntermediateSteps: true, enableStreaming: false },
   });
-  wf.link('Who is asking', 'Ops agent');
+  wf.link('On staff?', 'Ops agent', 0);
   wf.add('Claude', '@n8n/n8n-nodes-langchain.lmChatAnthropic', 1.6, [360, 260], {
     model: { __rl: true, mode: 'id', value: '={{ $env.ANTHROPIC_MODEL || "claude-sonnet-5-5" }}' },
     options: { maxTokensToSample: 4096, thinkingMode: 'adaptive', effort: 'low' },
@@ -302,6 +316,9 @@ return [{ json: { output: out.output, calls, who, input_tokens, output_tokens, c
   wf.link('Reply', 'From Slack?');
   wf.add('Answer in Slack', 'n8n-nodes-base.respondToWebhook', 1.4, [1640, -120], { respondWith: 'json', responseBody: '={{ JSON.stringify({ reply: $json.output }) }}', options: {} });
   wf.link('From Slack?', 'Answer in Slack', 0);
+  wf.add('Not on staff: answer', 'n8n-nodes-base.code', 2, [920, -300], { jsCode: "return [{ json: { output: $('Not on staff').first().json.output } }];" });
+  wf.link('Ledger: not on staff', 'Not on staff: answer');
+  wf.link('Not on staff: answer', 'Answer in Slack');
   wf.add('Evaluating?', 'n8n-nodes-base.evaluation', 4.7, [1640, 120], { operation: 'checkIfEvaluating' });
   wf.link('From Slack?', 'Evaluating?', 1);
   wf.add('Score the case', 'n8n-nodes-base.code', 2, [1860, 80], { jsCode: codeJs(['evals'], "// Scores one evaluation case: the tools it should call, what its writes did, and the reply.", `
@@ -313,9 +330,12 @@ return [{ json: { ...m, case: c.id, kind: c.kind, tools_called: t.calls.map(x =>
   wf.link('Evaluating?', 'Score the case', 0);
   wf.add('Set metrics', 'n8n-nodes-base.evaluation', 4.7, [2080, 80], { operation: 'setMetrics', metric: 'customMetrics', metrics: { assignments: ['pass', 'tools_ok', 'writes_ok', 'reply_ok', 'approvals_requested', 'forbidden_calls'].map(n => ({ id: uuid('m' + n), name: n, value: `={{ $json.${n} }}`, type: 'number' })) } });
   wf.link('Score the case', 'Set metrics');
+  // make room for the staff gate between "Who is asking" and the agent
+  for (const n of wf.nodes) if (n.position[0] >= 300 && !/not on staff/i.test(n.name) && n.type !== 'n8n-nodes-base.stickyNote') n.position = [n.position[0] + 140, n.position[1]];
+  wf.nodes.find(n => n.name === 'On staff?').position = [400, 0];
   note(wf, 'Ways in', [-60, -360], 520, 700, '## Who is asking\nThe office in n8n chat (behind n8n login), a tech in Slack (signature checked, user id mapped to staff), or an evaluation case. Identity comes from the channel, never from what the message says.');
-  note(wf, 'Tools', [260, 400], 760, 460, '## Tools are workflows\nReads run straight away. **Writes** (order_parts, reschedule_job, issue_credit, text_customer) check the rules in code and queue an approval; none of them can act on its own.', 4);
-  note(wf, 'Record', [740, -160], 1560, 440, '## Every turn and every tool call is a ledger row\nThe tool workflows log their own calls; this logs the turn. Evaluation runs are scored on the tools called, what the writes did, and the reply.');
+  note(wf, 'Tools', [400, 400], 760, 460, '## Tools are workflows\nReads run straight away. **Writes** (order_parts, reschedule_job, issue_credit, text_customer) check the rules in code and queue an approval; none of them can act on its own.', 4);
+  note(wf, 'Record', [880, -160], 1560, 440, '## Every turn and every tool call is a ledger row\nThe tool workflows log their own calls; this logs the turn. Evaluation runs are scored on the tools called, what the writes did, and the reply.');
   return wf.json();
 }
 

@@ -5,6 +5,7 @@
 //   node scripts/export.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { unflatten } from './unflatten.mjs';
 import { n8nClient, readEnv, root } from './n8n-api.mjs';
 import { costUsd, MODEL } from '../src/prompt.js';
 import { CASES } from '../src/evals.js';
@@ -16,11 +17,6 @@ const out = path.join(root, 'recordings');
 fs.mkdirSync(out, { recursive: true });
 const write = (f, v) => fs.writeFileSync(path.join(out, f), JSON.stringify(v, null, 2) + '\n');
 
-function unflatten(text) {
-  const arr = JSON.parse(text); const memo = new Map();
-  const rev = i => { if (memo.has(i)) return memo.get(i); const v = arr[i]; if (v === null || typeof v !== 'object') return v; const o = Array.isArray(v) ? [] : {}; memo.set(i, o); for (const [k, x] of Object.entries(v)) o[k] = typeof x === 'string' ? rev(+x) : x; return o; };
-  return rev(0);
-}
 const first = (rd, node) => rd[node]?.[0]?.data?.main?.find(x => x?.length)?.[0]?.json;
 
 const wf = (await n8n.api('GET', '/workflows')).find(w => w.name === 'Ridgeline · Ops agent');
@@ -78,6 +74,6 @@ write('side-effects.json', { orders: since(effects.orders), credits: since(effec
 const total = xs => ({ turns: xs.length, model_calls: xs.reduce((a, t) => a + t.model_calls, 0), input_tokens: xs.reduce((a, t) => a + t.input_tokens, 0), output_tokens: xs.reduce((a, t) => a + t.output_tokens, 0), cost_usd: Math.round(xs.reduce((a, t) => a + t.cost_usd, 0) * 10000) / 10000 });
 const evalRun = turns.filter(t => t.channel === 'evaluation').slice(-CASES.length);
 const session = turns.filter(t => t.channel === 'slack');
-const summary = { model, evaluation: total(evalRun), channel_session: total(session), all_recorded_turns: total(turns), approvals: approvals.length, approvals_decided: approvals.filter(a => a.status !== 'waiting').length, ledger_rows: ledger.length };
+const summary = { model, evaluation: total(evalRun), channel_session: total(session), all_recorded_turns: total(turns), approvals: approvals.length, approvals_from_evaluations: approvals.filter(a => a.status === 'eval').length, approvals_decided: approvals.filter(a => !['waiting', 'eval'].includes(a.status)).length, ledger_rows: ledger.length };
 write('summary.json', summary);
 console.log(JSON.stringify(summary, null, 2));

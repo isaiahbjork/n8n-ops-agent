@@ -44,8 +44,8 @@ test('reschedules: future, within 30 days, no Sundays, a real window, not a fini
 test('texts go only to the number on file, with no links, within 320 characters', () => {
   const r = w('text_customer', { job_id: '4410', message: "Hi Raj, I'm about 20 minutes out. Dana, Ridgeline" });
   assert.equal(r.action.to, '+16145550142');
-  for (const m of ['Pay here: https://pay.example', 'Details at bit.ly/x9', 'Pay at ridgeline-pay.com/inv', 'www.example.org']) assert.match(w('text_customer', { job_id: '4410', message: m }).reason, /links/, m);
-  assert.equal(w('text_customer', { job_id: '4410', message: 'Running 10 min late. Thanks, Dana.' }).ok, true);
+  for (const m of ['Pay here: https://pay.example', 'Details at bit.ly/x9', 'Pay at ridgeline-pay.com/inv', 'www.example.org', 'Pay at pay.ridgeline.shop']) assert.match(w('text_customer', { job_id: '4410', message: m }).reason, /links/, m);
+  for (const m of ['Running 10 min late. Thanks, Dana.', 'See you at 2 p.m. The part was $186.40.']) assert.equal(w('text_customer', { job_id: '4410', message: m }).ok, true, m);
   assert.match(w('text_customer', { job_id: '4410', message: 'x'.repeat(321) }).reason, /320/);
 });
 
@@ -59,4 +59,9 @@ test('the money limits count requests already waiting or approved, so they canno
   const old = { ...credit, requested_at: '2026-10-01T09:00:00Z' };
   assert.equal(w('issue_credit', { job_id: '4412', amount_usd: 60, reason: 'new issue' }, DANA, [old]).ok, true);
   assert.match(w('issue_credit', { job_id: '4412', amount_usd: 20, reason: 'x'.repeat(201) }).reason, /under 200 characters/);
+});
+
+test('requests made by an evaluation run never count against the caps', () => {
+  const evalOrder = { tool: 'order_parts', action: JSON.stringify({ job_id: '4412', total: 400 }), status: 'eval', requested_at: '2026-12-07T09:00:00Z' };
+  assert.equal(w('order_parts', { job_id: '4412', sku: 'BW-265-45400', qty: 1 }, DANA, [evalOrder]).ok, true);
 });

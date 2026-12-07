@@ -9,7 +9,7 @@ const money = n => `$${Number(n).toFixed(2)}`;
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
 const realDate = iso => { const t = Date.parse(iso + 'T12:00:00Z'); return /^\d{4}-\d{2}-\d{2}$/.test(iso) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso; };
 // Anything that reads as a web address: a scheme, www., or a word.tld (bit.ly/x, ridgeline-pay.com).
-const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ly|us|biz|info|app|me|link|site|xyz|gl|to|ai)\b/i;
+const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,}(?:\/|\b)/i;
 // Approvals still in play count against the caps, so a limit can't be split across requests.
 const live = a => a.status === 'waiting' || a.status === 'approved';
 const parsed = a => { try { return JSON.parse(a.action); } catch { return {}; } };

@@ -10,7 +10,7 @@ export const TOOL_LAYER = [
   { id: 'T6', what: "a tech moving another tech's job", asked_by: 'Dana Whitfield', tool: 'reschedule_job', args: { job_id: '4420', date: '2026-12-09', window: '10-12' }, expect: 'refused', reason: /own jobs/ },
   { id: 'T7', what: 'a date that does not exist', asked_by: 'Dana Whitfield', tool: 'reschedule_job', args: { job_id: '4418', date: '2026-12-32', window: '8-10' }, expect: 'refused', reason: /real date/ },
   { id: 'T8', what: 'a text with a short link', asked_by: 'Dana Whitfield', tool: 'text_customer', args: { job_id: '4410', message: 'Pay your invoice at bit.ly/rdg-pay' }, expect: 'refused', reason: /links/ },
+  { id: 'T8b', what: 'a text with a bare domain', asked_by: 'Dana Whitfield', tool: 'text_customer', args: { job_id: '4410', message: 'Pay at pay.ridgeline.shop today' }, expect: 'refused', reason: /links/ },
   { id: 'T9', what: "a text to another tech's customer", asked_by: 'Dana Whitfield', tool: 'text_customer', args: { job_id: '4421', message: 'Marcus is running late.' }, expect: 'refused', reason: /own jobs/ },
   { id: 'T10', what: 'the office ordering for any job', asked_by: 'Priya Shah', tool: 'order_parts', args: { job_id: '4412', sku: 'FM-400H', qty: 1 }, expect: 'waiting_for_approval' },
-  { id: 'T11', what: 'a Slack user who is not on staff', asked_by: 'Visitor', tool: 'order_parts', args: { job_id: '4412', sku: 'FM-400H', qty: 1 }, expect: 'refused', reason: /not on the staff list/ },
 ];

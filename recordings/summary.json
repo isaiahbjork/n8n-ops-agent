@@ -2,26 +2,27 @@
   "model": "claude-sonnet-5-5",
   "evaluation": {
     "turns": 26,
-    "model_calls": 53,
-    "input_tokens": 149502,
-    "output_tokens": 5790,
-    "cost_usd": 0.3569
+    "model_calls": 57,
+    "input_tokens": 165051,
+    "output_tokens": 6281,
+    "cost_usd": 0.3929
   },
   "channel_session": {
     "turns": 6,
-    "model_calls": 15,
-    "input_tokens": 53507,
-    "output_tokens": 1972,
-    "cost_usd": 0.1267
+    "model_calls": 16,
+    "input_tokens": 59872,
+    "output_tokens": 1836,
+    "cost_usd": 0.1381
   },
   "all_recorded_turns": {
     "turns": 33,
-    "model_calls": 70,
-    "input_tokens": 210236,
-    "output_tokens": 8263,
-    "cost_usd": 0.5031
+    "model_calls": 75,
+    "input_tokens": 231176,
+    "output_tokens": 8423,
+    "cost_usd": 0.5466
   },
   "approvals": 10,
+  "approvals_from_evaluations": 7,
   "approvals_decided": 3,
-  "ledger_rows": 76
+  "ledger_rows": 81
 }
