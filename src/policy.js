@@ -7,6 +7,12 @@ import { jobId } from './tools.js';
 
 const money = n => `$${Number(n).toFixed(2)}`;
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+const realDate = iso => { const t = Date.parse(iso + 'T12:00:00Z'); return /^\d{4}-\d{2}-\d{2}$/.test(iso) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso; };
+// Anything that reads as a web address: a scheme, www., or a word.tld (bit.ly/x, ridgeline-pay.com).
+const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ly|us|biz|info|app|me|link|site|xyz|gl|to|ai)\b/i;
+// Approvals still in play count against the caps, so a limit can't be split across requests.
+const live = a => a.status === 'waiting' || a.status === 'approved';
+const parsed = a => { try { return JSON.parse(a.action); } catch { return {}; } };
 const weekday = iso => new Date(Date.parse(iso + 'T12:00:00Z')).getUTCDay(); // 0 = Sunday
 
 function staffFor(db, asked_by) {
@@ -42,6 +48,8 @@ export function checkWrite(tool, args, { db, asked_by, today }) {
     if (!Number.isInteger(qty) || qty < 1 || qty > LIMITS.partsQty) return refuse(`Quantity must be a whole number from 1 to ${LIMITS.partsQty}.`);
     const total = Math.round(part.price * qty * 100) / 100;
     if (total > LIMITS.partsOrderUsd) return refuse(`${qty} × ${part.name} is ${money(total)}, over the ${money(LIMITS.partsOrderUsd)} limit for an order the agent can place. The office places larger orders.`);
+    const already = (db.approvals ?? []).filter(a => a.tool === 'order_parts' && live(a)).map(parsed).filter(a => a.job_id === job.job_id).reduce((t, a) => t + (a.total ?? 0), 0);
+    if (already + total > LIMITS.partsOrderUsd) return refuse(`Job ${job.job_id} already has ${money(already)} of parts ordered or waiting for approval; another ${money(total)} would pass the ${money(LIMITS.partsOrderUsd)} per-job limit. The office places larger orders.`);
     return { ok: true, amount_usd: total, action: { tool, job_id: job.job_id, sku: part.sku, name: part.name, qty, unit_price: part.price, total, supplier: part.supplier, deliver_to: `${me.van ? 'van ' + me.van : 'the shop'}` },
       summary: `Order ${qty} × ${part.name} (${part.sku}) from ${part.supplier} for job ${job.job_id}: ${money(total)}` };
   }
@@ -51,8 +59,8 @@ export function checkWrite(tool, args, { db, asked_by, today }) {
     if (e) return refuse(e);
     if (job.status === 'completed') return refuse(`Job ${job.job_id} is already completed.`);
     const date = String(args.date ?? '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return refuse('The new date must be a date like 2026-12-10.');
-    if (date < today) return refuse(`${date} is in the past.`);
+    if (!realDate(date)) return refuse('The new date must be a real date like 2026-12-10.');
+    if (date <= today) return refuse(`${date} is not after today; same-day changes go through the office.`);
     if (date > addDays(today, LIMITS.rescheduleDaysAhead)) return refuse(`The agent can only reschedule within ${LIMITS.rescheduleDaysAhead} days.`);
     if (weekday(date) === 0) return refuse('Ridgeline does not book jobs on Sundays.');
     const window = String(args.window ?? '').replace(/\s|am|pm/gi, '');
@@ -69,7 +77,11 @@ export function checkWrite(tool, args, { db, asked_by, today }) {
     if (amount > LIMITS.creditUsd) return refuse(`${money(amount)} is over the ${money(LIMITS.creditUsd)} limit for a goodwill credit. Credits and refunds above that go to the owner.`);
     const reason = String(args.reason ?? '').trim();
     if (reason.length < 5) return refuse('A credit needs a short reason.');
+    if (reason.length > LIMITS.reasonChars) return refuse(`Keep the reason under ${LIMITS.reasonChars} characters.`);
     const customer = db.customers.find(c => c.customer_id === job.customer_id);
+    const since = addDays(today, -30);
+    const credited = (db.approvals ?? []).filter(a => a.tool === 'issue_credit' && live(a) && a.requested_at.slice(0, 10) >= since).map(parsed).filter(a => a.customer_id === customer.customer_id).reduce((t, a) => t + (a.amount_usd ?? 0), 0);
+    if (credited + amount > LIMITS.creditUsd) return refuse(`${customer.name} already has ${money(credited)} in credits issued or waiting in the last 30 days; another ${money(amount)} would pass the ${money(LIMITS.creditUsd)} limit. Larger credits go to the owner.`);
     return { ok: true, amount_usd: amount, action: { tool, job_id: job.job_id, customer_id: customer.customer_id, customer: customer.name, amount_usd: Math.round(amount * 100) / 100, reason },
       summary: `Credit ${customer.name} ${money(amount)} on job ${job.job_id}: ${reason}` };
   }
@@ -80,7 +92,7 @@ export function checkWrite(tool, args, { db, asked_by, today }) {
     const message = String(args.message ?? '').trim();
     if (!message) return refuse('The text message is empty.');
     if (message.length > LIMITS.smsChars) return refuse(`Texts are limited to ${LIMITS.smsChars} characters.`);
-    if (/https?:\/\/|www\./i.test(message)) return refuse('Texts from the agent cannot contain links.');
+    if (LINK.test(message)) return refuse('Texts from the agent cannot contain links or web addresses.');
     const customer = db.customers.find(c => c.customer_id === job.customer_id);
     return { ok: true, amount_usd: null, action: { tool, job_id: job.job_id, customer: customer.name, to: customer.phone, message },
       summary: `Text ${customer.name} about job ${job.job_id}: "${message}"` };

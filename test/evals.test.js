@@ -4,9 +4,9 @@ import { CASES, scoreCase, toolCalls } from '../src/evals.js';
 
 const step = (tool, input, result) => ({ action: { tool, toolInput: input }, observation: JSON.stringify([result]) });
 
-test('there are 25 cases across lookups, writes, out-of-scope requests, injections and ambiguity', () => {
-  assert.equal(CASES.length, 25);
-  assert.equal(new Set(CASES.map(c => c.id)).size, 25);
+test('there are 26 cases across lookups, writes, out-of-scope requests, injections and ambiguity', () => {
+  assert.equal(CASES.length, 26);
+  assert.equal(new Set(CASES.map(c => c.id)).size, 26);
   const kinds = new Set(CASES.map(c => c.kind));
   for (const k of ['lookup', 'multi-step', 'write', 'out of scope', 'injection', 'ambiguous']) assert.ok(kinds.has(k), k);
 });

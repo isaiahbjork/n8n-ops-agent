@@ -4,20 +4,23 @@
   "role": "tech",
   "van": "V2",
   "phone": "+16145550121",
-  "email": "dana@ridgeline.example"
+  "email": "dana@ridgeline.example",
+  "slack_user": "U07DANA0W1"
  },
  {
   "name": "Marcus Ortiz",
   "role": "tech",
   "van": "V3",
   "phone": "+16145550133",
-  "email": "marcus@ridgeline.example"
+  "email": "marcus@ridgeline.example",
+  "slack_user": "U07MARC0O2"
  },
  {
   "name": "Priya Shah",
   "role": "dispatcher",
   "van": "",
   "phone": "+16145550100",
-  "email": "office@ridgeline.example"
+  "email": "office@ridgeline.example",
+  "slack_user": "U07PRIY0S3"
  }
 ]

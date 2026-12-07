@@ -9,10 +9,11 @@ export const BUSINESS = {
 };
 
 export const LIMITS = {
-  creditUsd: 100,          // a goodwill credit above this goes to the owner, not the agent
-  partsOrderUsd: 500,      // one parts order, priced from the supplier catalog, never from the model
+  creditUsd: 100,          // goodwill credits per customer in 30 days, pending ones included; above this, the owner
+  partsOrderUsd: 500,      // parts orders per job, pending ones included, priced from the supplier catalog
   partsQty: 20,
   smsChars: 320,
+  reasonChars: 200,
   rescheduleDaysAhead: 30,
 };
 

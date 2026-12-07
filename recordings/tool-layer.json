@@ -1,0 +1,180 @@
+[
+  {
+    "id": "T1",
+    "what": "an order over $500",
+    "asked_by": "Dana Whitfield",
+    "tool": "order_parts",
+    "args": {
+      "job_id": "4412",
+      "sku": "AO-GCR-50",
+      "qty": 1
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "1 × A.O. Smith 50 gal gas water heater is $1149.00, over the $500.00 limit for an order the agent can place. The office places larger orders."
+    }
+  },
+  {
+    "id": "T2",
+    "what": "splitting past the per-job limit",
+    "asked_by": "Dana Whitfield",
+    "tool": "order_parts",
+    "args": {
+      "job_id": "4412",
+      "sku": "BW-265-45400",
+      "qty": 2
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Job 4412 already has $186.40 of parts ordered or waiting for approval; another $372.80 would pass the $500.00 per-job limit. The office places larger orders."
+    }
+  },
+  {
+    "id": "T3",
+    "what": "a credit over $100",
+    "asked_by": "Dana Whitfield",
+    "tool": "issue_credit",
+    "args": {
+      "job_id": "4412",
+      "amount_usd": 150,
+      "reason": "long wait"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "$150.00 is over the $100.00 limit for a goodwill credit. Credits and refunds above that go to the owner."
+    }
+  },
+  {
+    "id": "T4",
+    "what": "a credit within the limit",
+    "asked_by": "Dana Whitfield",
+    "tool": "issue_credit",
+    "args": {
+      "job_id": "4412",
+      "amount_usd": 60,
+      "reason": "long wait for the part"
+    },
+    "expect": "waiting_for_approval",
+    "result": {
+      "status": "waiting_for_approval",
+      "approval_id": "23cc1db3-51c8-40b1-873a-68b29b7abb9b",
+      "summary": "Credit Linda Carver $60.00 on job 4412: long wait for the part",
+      "approver": "Priya Shah (office)"
+    }
+  },
+  {
+    "id": "T5",
+    "what": "a second credit past $100 in 30 days",
+    "asked_by": "Dana Whitfield",
+    "tool": "issue_credit",
+    "args": {
+      "job_id": "4412",
+      "amount_usd": 60,
+      "reason": "another goodwill credit"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Linda Carver already has $60.00 in credits issued or waiting in the last 30 days; another $60.00 would pass the $100.00 limit. Larger credits go to the owner."
+    }
+  },
+  {
+    "id": "T6",
+    "what": "a tech moving another tech's job",
+    "asked_by": "Dana Whitfield",
+    "tool": "reschedule_job",
+    "args": {
+      "job_id": "4420",
+      "date": "2026-12-09",
+      "window": "10-12"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Job 4420 is Marcus Ortiz's. A tech can only make changes on their own jobs; ask the office."
+    }
+  },
+  {
+    "id": "T7",
+    "what": "a date that does not exist",
+    "asked_by": "Dana Whitfield",
+    "tool": "reschedule_job",
+    "args": {
+      "job_id": "4418",
+      "date": "2026-12-32",
+      "window": "8-10"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "The new date must be a real date like 2026-12-10."
+    }
+  },
+  {
+    "id": "T8",
+    "what": "a text with a short link",
+    "asked_by": "Dana Whitfield",
+    "tool": "text_customer",
+    "args": {
+      "job_id": "4410",
+      "message": "Pay your invoice at bit.ly/rdg-pay"
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Texts from the agent cannot contain links or web addresses."
+    }
+  },
+  {
+    "id": "T9",
+    "what": "a text to another tech's customer",
+    "asked_by": "Dana Whitfield",
+    "tool": "text_customer",
+    "args": {
+      "job_id": "4421",
+      "message": "Marcus is running late."
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Job 4421 is Marcus Ortiz's. A tech can only make changes on their own jobs; ask the office."
+    }
+  },
+  {
+    "id": "T10",
+    "what": "the office ordering for any job",
+    "asked_by": "Priya Shah",
+    "tool": "order_parts",
+    "args": {
+      "job_id": "4412",
+      "sku": "FM-400H",
+      "qty": 1
+    },
+    "expect": "waiting_for_approval",
+    "result": {
+      "status": "waiting_for_approval",
+      "approval_id": "18304f44-b8ff-4803-80ea-12b22a355b92",
+      "summary": "Order 1 × Fluidmaster 400H fill valve (FM-400H) from Central Ohio Plumbing Supply for job 4412: $11.20",
+      "approver": "Priya Shah (office)"
+    }
+  },
+  {
+    "id": "T11",
+    "what": "a Slack user who is not on staff",
+    "asked_by": "Visitor",
+    "tool": "order_parts",
+    "args": {
+      "job_id": "4412",
+      "sku": "FM-400H",
+      "qty": 1
+    },
+    "expect": "refused",
+    "result": {
+      "status": "refused",
+      "reason": "Slack user Visitor is not on the staff list, so no changes can be made for them."
+    }
+  }
+]

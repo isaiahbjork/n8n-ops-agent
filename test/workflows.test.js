@@ -28,9 +28,9 @@ test('every Code node compiles and every connection points at a real node', () =
   }
 });
 
-test('the agent has eight tools; the MCP server has only the four that read', () => {
+test('the agent has nine tools; the MCP server has only four that read the job board', () => {
   const tools = w => w.nodes.filter(n => n.type === '@n8n/n8n-nodes-langchain.toolWorkflow').map(n => n.name).sort();
-  assert.deepEqual(tools(load('ops-agent.json')), ['check_stock', 'customer_history', 'issue_credit', 'lookup_job', 'order_parts', 'reschedule_job', 'tech_schedule', 'text_customer']);
+  assert.deepEqual(tools(load('ops-agent.json')), ['approval_status', 'check_stock', 'customer_history', 'issue_credit', 'lookup_job', 'order_parts', 'reschedule_job', 'tech_schedule', 'text_customer']);
   assert.deepEqual(tools(load('mcp-read-tools.json')), ['check_stock', 'customer_history', 'lookup_job', 'tech_schedule']);
 });
 
@@ -42,9 +42,15 @@ test('no write tool can reach a side effect except through the approval workflow
     assert.ok(!w.nodes.some(n => n.type === 'n8n-nodes-base.dataTable' && n.parameters.operation === 'update'), `${t} changes no row itself`);
     assert.equal(w.nodes.find(n => n.type === 'n8n-nodes-base.executeWorkflow').parameters.workflowId.cachedResultName, 'Ridgeline · Approve and apply');
   }
+  // In the approval workflow, the only edges into a side effect come from "Which action", whose only way in is
+  // "Still allowed?" (the rules again), which is reached only through the "approved" output of "Approved?".
   const a = load('approve-and-apply.json');
-  const order = ['Ask the office and wait', 'Approved?', 'Which action'];
-  for (let i = 0; i < order.length - 1; i++) assert.ok(a.connections[order[i]].main[0].some(c => c.node === order[i + 1]), `${order[i]} -> ${order[i + 1]}`);
+  const into = name => Object.entries(a.connections).flatMap(([from, t]) => (t.main ?? []).flatMap((outs, i) => outs.filter(c => c.node === name).map(() => `${from}#${i}`)));
+  for (const effect of ['Place the order', 'Move the job', 'Issue the credit', 'Send the text']) assert.deepEqual(into(effect).map(x => x.split('#')[0]), ['Which action'], effect);
+  assert.deepEqual(into('Which action'), ['Still allowed?#0']);
+  assert.deepEqual(into('Still allowed?'), ['Check again#0']);
+  assert.deepEqual(into('Now: jobs'), ['Approved?#0']);
+  assert.deepEqual(into('Approved?'), ['Ask the office and wait#0']);
 });
 
 test('the exports carry no credentials and no secrets', () => {

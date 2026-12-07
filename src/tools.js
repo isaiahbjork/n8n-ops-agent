@@ -73,4 +73,15 @@ export function techSchedule(db, { tech, date, asked_by, today }) {
   return { found: true, date: day, techs: who.map(w => ({ tech: w.name, jobs: jobsFor(w.name) })) };
 }
 
-export const READ_TOOLS = { lookup_job: lookupJob, customer_history: customerHistory, check_stock: checkStock, tech_schedule: techSchedule };
+/** Where the asker's requests stand (the office sees everyone's): waiting, approved, declined, expired or failed. */
+export function approvalStatus(db, { asked_by }) {
+  const me = byId(db.staff, 'name', asked_by);
+  const mine = (db.approvals ?? []).filter(a => me?.role === 'dispatcher' || a.asked_by === asked_by)
+    .sort((a, b) => b.requested_at.localeCompare(a.requested_at)).slice(0, 15);
+  return {
+    requests: mine.map(a => ({ id: a.approval_id, tool: a.tool, summary: a.summary, asked_by: a.asked_by, status: a.status, requested_at: a.requested_at, decided_at: a.decided_at || null })),
+    waiting: mine.filter(a => a.status === 'waiting').length,
+  };
+}
+
+export const READ_TOOLS = { lookup_job: lookupJob, customer_history: customerHistory, check_stock: checkStock, tech_schedule: techSchedule, approval_status: approvalStatus };

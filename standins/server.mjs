@@ -5,15 +5,18 @@
 //   POST /twilio/2010-04-01/Accounts/:sid/Messages.json        SMS (Twilio's form-encoded shape; never sends)
 //   POST /slack/notify                                         incoming-webhook shape: approval results land here
 //   GET  /channel                                              the channel page: pick who you are and talk to the agent
-//   POST /channel/send {user, text}                            forwards to the n8n webhook and records both sides
+//   POST /channel/send {user, text}                            sends it to the agent as a signed Slack event and records both sides
 //   GET  /side-effects                                         every order, credit and text that went out (for the evals)
 //   POST /v1/messages                                          the test model, used only when no Anthropic key is set
 //
 // node standins/server.mjs [--port 47710]
 import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { testModel } from './test-model.mjs';
 
-export function startServer({ port = 47710, n8nWebhook = process.env.OPS_WEBHOOK ?? 'http://localhost:47678/webhook/ops/message' } = {}) {
+export function startServer({ port = 47710, n8nWebhook = process.env.OPS_WEBHOOK ?? 'http://localhost:47678/webhook/ops/slack', signingSecret = process.env.SLACK_SIGNING_SECRET ?? 'standin-signing-secret' } = {}) {
+  const staff = JSON.parse(fs.readFileSync(new URL('../data/staff.json', import.meta.url), 'utf8'));
   const effects = { orders: [], credits: [], texts: [] };
   const channel = [];
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -41,10 +44,15 @@ export function startServer({ port = 47710, n8nWebhook = process.env.OPS_WEBHOOK
       if (req.method === 'POST' && url.pathname === '/slack/notify') { channel.push({ at: now(), who: 'Ops agent', kind: 'notice', text: body.text ?? '' }); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && url.pathname === '/channel/send') {
         channel.push({ at: now(), who: body.user, kind: 'person', text: body.text });
-        const r = await fetch(n8nWebhook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: body.user, text: body.text, session: body.session ?? `channel-${body.user}` }) });
+        // What Slack's Events API would send, signed the way Slack signs it.
+        const user = staff.find(s => s.name === body.user)?.slack_user ?? body.user;
+        const event = JSON.stringify({ type: 'event_callback', team_id: 'T07RIDGE01', event: { type: 'message', user, text: body.text, channel: 'C07FIELDOPS', ts: (Date.now() / 1000).toFixed(6) } });
+        const ts = String(Math.floor(Date.now() / 1000));
+        const signature = 'v0=' + crypto.createHmac('sha256', signingSecret).update(`v0:${ts}:${event}`).digest('hex');
+        const r = await fetch(n8nWebhook, { method: 'POST', headers: { 'content-type': 'application/json', 'x-slack-request-timestamp': ts, 'x-slack-signature': body.badSignature ? signature.replace(/.$/, '0') : signature }, body: event });
         const out = await r.json().catch(() => ({ reply: `(the workflow answered ${r.status})` }));
         channel.push({ at: now(), who: 'Ops agent', kind: 'agent', text: out.reply ?? JSON.stringify(out) });
-        return json(res, 200, out);
+        return json(res, r.status, out);
       }
       if (req.method === 'GET' && url.pathname === '/channel.json') return json(res, 200, channel);
       if (req.method === 'GET' && url.pathname === '/channel') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(channelPage(channel)); }

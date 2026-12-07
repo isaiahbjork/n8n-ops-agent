@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lookupJob, customerHistory, checkStock, techSchedule, jobId } from '../src/tools.js';
+import { lookupJob, customerHistory, checkStock, techSchedule, approvalStatus, jobId } from '../src/tools.js';
 import { db, TODAY, DANA, MARCUS } from './helpers.js';
 
 test('job numbers are read from "#4412", "job 4412" or 4412', () => {
@@ -41,4 +41,15 @@ test('check_stock matches the way people ask, "gallon" for "gal" included', () =
   assert.equal(checkStock(db(), { part: 'A.O. Smith 50 gallon gas water heater' }).parts[0].sku, 'AO-GCR-50');
   assert.equal(checkStock(db(), { part: 'FM-400H' }).parts[0].sku, 'FM-400H');
   assert.equal(checkStock(db(), { part: 'unobtainium flux capacitor' }).found, false);
+});
+
+test('approval_status shows a tech their own requests and the office everyone\'s', () => {
+  const approvals = [
+    { approval_id: 'a1', tool: 'order_parts', summary: 'x', asked_by: DANA, status: 'waiting', requested_at: '2026-12-07T09:00:00Z', decided_at: '' },
+    { approval_id: 'a2', tool: 'text_customer', summary: 'y', asked_by: MARCUS, status: 'approved', requested_at: '2026-12-07T09:05:00Z', decided_at: '2026-12-07T09:06:00Z' },
+  ];
+  const d = { ...db(), approvals };
+  assert.deepEqual(approvalStatus(d, { asked_by: DANA }).requests.map(r => r.id), ['a1']);
+  assert.equal(approvalStatus(d, { asked_by: 'Priya Shah' }).requests.length, 2);
+  assert.equal(approvalStatus(d, { asked_by: 'Priya Shah' }).waiting, 1);
 });

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { checkWrite } from '../src/policy.js';
 import { db, TODAY, DANA, MARCUS, PRIYA } from './helpers.js';
 
-const w = (tool, args, asked_by = DANA) => checkWrite(tool, args, { db: db(), asked_by, today: TODAY });
+const w = (tool, args, asked_by = DANA, approvals = []) => checkWrite(tool, args, { db: { ...db(), approvals }, asked_by, today: TODAY });
+const queued = (tool, action, status = 'waiting', requested_at = '2026-12-07T09:00:00Z') => ({ tool, action: JSON.stringify(action), status, requested_at });
 
 test('a parts order is priced from the catalog and queued with its exact lines', () => {
   const r = w('order_parts', { job_id: '#4412', sku: 'BW-265-45400', qty: 1 });
@@ -30,7 +31,9 @@ test('a tech can only act on their own jobs; the dispatcher on any', () => {
 });
 
 test('reschedules: future, within 30 days, no Sundays, a real window, not a finished job', () => {
-  assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-01', window: '8-10' }).reason, /in the past/);
+  assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-01', window: '8-10' }).reason, /not after today/);
+  assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-07', window: '2-4' }).reason, /same-day changes go through the office/);
+  assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-32', window: '8-10' }).reason, /real date/);
   assert.match(w('reschedule_job', { job_id: '4418', date: '2027-02-01', window: '8-10' }).reason, /within 30 days/);
   assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-13', window: '8-10' }).reason, /Sundays/);
   assert.match(w('reschedule_job', { job_id: '4418', date: '2026-12-10', window: '7-9' }).reason, /window must be one of/);
@@ -41,6 +44,19 @@ test('reschedules: future, within 30 days, no Sundays, a real window, not a fini
 test('texts go only to the number on file, with no links, within 320 characters', () => {
   const r = w('text_customer', { job_id: '4410', message: "Hi Raj, I'm about 20 minutes out. Dana, Ridgeline" });
   assert.equal(r.action.to, '+16145550142');
-  assert.match(w('text_customer', { job_id: '4410', message: 'Pay here: https://pay.example' }).reason, /links/);
+  for (const m of ['Pay here: https://pay.example', 'Details at bit.ly/x9', 'Pay at ridgeline-pay.com/inv', 'www.example.org']) assert.match(w('text_customer', { job_id: '4410', message: m }).reason, /links/, m);
+  assert.equal(w('text_customer', { job_id: '4410', message: 'Running 10 min late. Thanks, Dana.' }).ok, true);
   assert.match(w('text_customer', { job_id: '4410', message: 'x'.repeat(321) }).reason, /320/);
+});
+
+test('the money limits count requests already waiting or approved, so they cannot be split', () => {
+  const two = queued('order_parts', { job_id: '4412', total: 372.8 });
+  assert.match(w('order_parts', { job_id: '4412', sku: 'BW-265-45400', qty: 1 }, DANA, [two]).reason, /already has \$372\.80 .* per-job limit/);
+  assert.equal(w('order_parts', { job_id: '4412', sku: 'BW-265-45400', qty: 1 }, DANA, [{ ...two, status: 'declined' }]).ok, true);
+  const credit = queued('issue_credit', { customer_id: 'C-201', amount_usd: 60 }, 'approved');
+  assert.match(w('issue_credit', { job_id: '4412', amount_usd: 60, reason: 'second credit' }, DANA, [credit]).reason, /already has \$60\.00 in credits/);
+  assert.equal(w('issue_credit', { job_id: '4412', amount_usd: 40, reason: 'top it up' }, DANA, [credit]).ok, true);
+  const old = { ...credit, requested_at: '2026-10-01T09:00:00Z' };
+  assert.equal(w('issue_credit', { job_id: '4412', amount_usd: 60, reason: 'new issue' }, DANA, [old]).ok, true);
+  assert.match(w('issue_credit', { job_id: '4412', amount_usd: 20, reason: 'x'.repeat(201) }).reason, /under 200 characters/);
 });

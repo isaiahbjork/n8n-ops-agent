@@ -62,7 +62,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// The exact action, field by field, as the office will approve it.\nconst r = $input.first().json;\nconst a = JSON.parse(r.action);\nconst esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));\nconst rows = Object.entries(a).filter(([k]) => k !== 'tool').map(([k, v]) => `<tr><td style=\"padding:4px 12px 4px 0;color:#666\">${esc(k)}</td><td style=\"padding:4px 0\"><b>${esc(v)}</b></td></tr>`).join('');\nreturn [{ json: { ...r, subject: `Approve? ${r.summary}`.slice(0, 150), message: `<p><b>${esc(r.asked_by)}</b> asked the ops agent to <b>${esc(r.tool)}</b>. Nothing has happened yet.</p><table>${rows}</table><p style=\"color:#666\">Request ${esc(r.approval_id)} · session ${esc(r.session)}</p>` } }];"
+        "jsCode": "// The exact action, field by field, as it will run if approved.\nconst r = $input.first().json;\nconst a = JSON.parse(r.action);\nconst LABELS = { job_id: 'Job', sku: 'SKU', name: 'Part', qty: 'Quantity', unit_price: 'Unit price', total: 'Total', supplier: 'Supplier', deliver_to: 'Deliver to', from: 'Now booked', date: 'New date', window: 'New window', customer: 'Customer', customer_id: 'Customer id', amount_usd: 'Credit', reason: 'Reason', to: 'Text to', message: 'Message' };\nconst MONEY = ['unit_price', 'total', 'amount_usd'];\nconst esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));\nconst show = (k, v) => MONEY.includes(k) ? '$' + Number(v).toFixed(2) : String(v);\nconst rows = Object.entries(a).filter(([k]) => k !== 'tool').map(([k, v]) => `<tr><td style=\"padding:5px 14px 5px 0;color:#666\">${esc(LABELS[k] ?? k)}</td><td style=\"padding:5px 0\"><b>${esc(show(k, v))}</b></td></tr>`).join('');\nconst what = { order_parts: 'order parts', reschedule_job: 'move a job', issue_credit: 'give a goodwill credit', text_customer: 'text a customer' }[r.tool] ?? r.tool;\nreturn [{ json: { ...r, subject: `Approve? ${r.summary}`.slice(0, 150), message: `<p><b>${esc(r.asked_by)}</b> asked the ops agent to <b>${esc(what)}</b>. Nothing has happened yet; this is exactly what will run if you approve.</p><table>${rows}</table><p style=\"color:#666\">The request expires in 24 hours. Request ${esc(r.approval_id)}.</p>` } }];"
       }
     },
     {
@@ -90,7 +90,14 @@
           }
         },
         "options": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
         }
       },
       "webhookId": "21f39380-5a3b-05a2-29cb-920b58b87da1"
@@ -131,13 +138,171 @@
       }
     },
     {
+      "id": "80a09ded-5774-ce95-6d9c-de7e953ec237",
+      "name": "Now: jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jobs"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "402cd433-3241-7b86-f1b0-7ab9938db19a",
+      "name": "Now: customers",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "customers"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6a49ea47-fc89-aa44-ccb0-a6772ef724e7",
+      "name": "Now: catalog",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "catalog"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ffed8fd9-a06c-1b4b-33df-d726a62d3bde",
+      "name": "Now: staff",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1640,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "staff"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "338b1d33-af67-67f7-6485-d0233577ae53",
+      "name": "Now: approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1820,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "approvals"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "df6328ec-57a9-8864-2229-028808edf98b",
+      "name": "Check again",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "// The rules again, at the moment of approval. The stored action is what runs; this only decides whether it still may.\n\n// ---- src/config.js (inlined by scripts/build-workflows.mjs)\nconst __config = (() => {\n\n// The business and the limits the tools enforce. Everything the agent may do with money or customers is\n// bounded here, in code, not in the prompt.\nconst BUSINESS = {\n  name: 'Ridgeline Plumbing & Drain',\n  about: 'a residential plumber in Columbus, OH with two service vans and an office dispatcher',\n  timezone: 'America/New_York',\n  office: { name: 'Priya Shah', email: 'office@ridgeline.example' },\n  sender: 'Ridgeline Ops Agent <ops@ridgeline.example>',\n};\n\nconst LIMITS = {\n  creditUsd: 100,          // goodwill credits per customer in 30 days, pending ones included; above this, the owner\n  partsOrderUsd: 500,      // parts orders per job, pending ones included, priced from the supplier catalog\n  partsQty: 20,\n  smsChars: 320,\n  reasonChars: 200,\n  rescheduleDaysAhead: 30,\n};\n\nconst WINDOWS = ['8-10', '10-12', '12-2', '2-4'];\n\nreturn { BUSINESS, LIMITS, WINDOWS };\n})();\n\n// ---- src/tools.js (inlined by scripts/build-workflows.mjs)\nconst __tools = (() => {\nconst { WINDOWS } = __config;\n// The read tools: plain functions over the Data Table rows. Each tool workflow loads the tables, calls one of\n// these, logs the call and returns the result to the agent. Inlined into the tool workflows' Code nodes.\n\nconst byId = (rows, key, id) => rows.find(r => String(r[key]).toLowerCase() === String(id ?? '').trim().toLowerCase());\nconst norm = s => String(s ?? '').trim().toLowerCase();\n\n/** Job numbers arrive as \"4412\", \"#4412\" or \"job 4412\". */\nconst jobId = raw => String(raw ?? '').match(/\\d{3,6}/)?.[0] ?? '';\n\nfunction customerFor(db, job) {\n  const c = byId(db.customers, 'customer_id', job.customer_id);\n  return c ? { customer_id: c.customer_id, name: c.name, address: c.address, phone_on_file: Boolean(c.phone), notes: c.notes } : null;\n}\n\nfunction lookupJob(db, { job_id }) {\n  const job = byId(db.jobs, 'job_id', jobId(job_id));\n  if (!job) return { found: false, message: `No job ${jobId(job_id) || job_id}. Job numbers look like 4412.` };\n  const part = job.part_sku ? byId(db.catalog, 'sku', job.part_sku) : null;\n  return {\n    found: true,\n    job: { job_id: job.job_id, date: job.date, window: job.window, status: job.status, tech: job.tech, service: job.service, description: job.description, price_quoted: job.price_quoted, notes: job.notes },\n    customer: customerFor(db, job),\n    part_needed: part ? { sku: part.sku, name: part.name, price: part.price } : null,\n  };\n}\n\nfunction customerHistory(db, { customer }) {\n  const q = norm(customer);\n  const c = db.customers.find(x => norm(x.customer_id) === q) ?? db.customers.find(x => norm(x.name).includes(q) && q.length >= 3);\n  if (!c) return { found: false, message: `No customer matching \"${customer}\". Use a name or an id like C-201.` };\n  const jobs = db.jobs.filter(j => j.customer_id === c.customer_id).sort((a, b) => b.date.localeCompare(a.date))\n    .map(j => ({ job_id: j.job_id, date: j.date, status: j.status, tech: j.tech, service: j.service, description: j.description, price_quoted: j.price_quoted }));\n  return { found: true, customer: { customer_id: c.customer_id, name: c.name, address: c.address, notes: c.notes }, jobs };\n}\n\n// Words people use for the same thing in a part name.\nconst SYNONYMS = { gallon: 'gal', gallons: 'gal', inch: 'in', inches: 'in', '\"': 'in', cartridges: 'cartridge', valves: 'valve', pumps: 'pump' };\nconst words = s => norm(s).replace(/[^a-z0-9/.-]+/g, ' ').split(' ').filter(w => w.length > 1).map(w => SYNONYMS[w] ?? w.replace(/\\.$/, ''));\n\nfunction checkStock(db, { part, asked_by }) {\n  const q = norm(part);\n  const want = words(part);\n  // An exact SKU wins; otherwise rank catalog parts by how many of the asked-for words their name contains.\n  const scored = db.catalog.map(p => {\n    if (norm(p.sku) === q) return { p, score: 100 };\n    const have = new Set(words(`${p.name} ${p.sku}`));\n    return { p, score: want.filter(w => have.has(w)).length };\n  }).filter(x => x.score > 0 && (x.score >= Math.min(2, want.length) || x.score === 100)).sort((a, b) => b.score - a.score);\n  if (!scored.length) return { found: false, message: `No part matching \"${part}\" in the supplier catalog.` };\n  const best = scored[0].score;\n  const items = scored.filter(x => x.score === best).map(x => x.p);\n  const me = byId(db.staff, 'name', asked_by);\n  return {\n    found: true,\n    parts: items.slice(0, 5).map(p => ({\n      sku: p.sku, name: p.name, supplier_price: p.price, supplier: p.supplier, lead_days: p.lead_days,\n      on_vans: db.van_stock.filter(v => v.sku === p.sku).map(v => ({ van: v.van, qty: v.qty, yours: me?.van === v.van })),\n    })),\n  };\n}\n\nfunction techSchedule(db, { tech, date, asked_by, today }) {\n  const day = date || today;\n  const everyone = /^(all|every(one|body)?|both|techs?|all techs)$/i.test(String(tech ?? '').trim());\n  const who = everyone ? db.staff.filter(s => s.role === 'tech')\n    : tech && norm(tech) !== 'me' ? db.staff.filter(s => norm(s.name).includes(norm(tech))).slice(0, 1)\n      : db.staff.filter(s => s.name === asked_by);\n  if (!who.length) return { found: false, message: `No tech matching \"${tech}\". Use a name, \"me\", or \"all\" for every tech.` };\n  const jobsFor = name => db.jobs.filter(j => j.tech === name && j.date === day).sort((a, b) => WINDOWS.indexOf(a.window) - WINDOWS.indexOf(b.window))\n    .map(j => ({ job_id: j.job_id, window: j.window, status: j.status, service: j.service, customer: byId(db.customers, 'customer_id', j.customer_id)?.name, address: byId(db.customers, 'customer_id', j.customer_id)?.address }));\n  if (who.length === 1) return { found: true, tech: who[0].name, date: day, jobs: jobsFor(who[0].name) };\n  return { found: true, date: day, techs: who.map(w => ({ tech: w.name, jobs: jobsFor(w.name) })) };\n}\n\n/** Where the asker's requests stand (the office sees everyone's): waiting, approved, declined, expired or failed. */\nfunction approvalStatus(db, { asked_by }) {\n  const me = byId(db.staff, 'name', asked_by);\n  const mine = (db.approvals ?? []).filter(a => me?.role === 'dispatcher' || a.asked_by === asked_by)\n    .sort((a, b) => b.requested_at.localeCompare(a.requested_at)).slice(0, 15);\n  return {\n    requests: mine.map(a => ({ id: a.approval_id, tool: a.tool, summary: a.summary, asked_by: a.asked_by, status: a.status, requested_at: a.requested_at, decided_at: a.decided_at || null })),\n    waiting: mine.filter(a => a.status === 'waiting').length,\n  };\n}\n\nconst READ_TOOLS = { lookup_job: lookupJob, customer_history: customerHistory, check_stock: checkStock, tech_schedule: techSchedule, approval_status: approvalStatus };\n\nreturn { jobId, lookupJob, customerHistory, checkStock, techSchedule, approvalStatus, READ_TOOLS };\n})();\n\n// ---- src/policy.js (inlined by scripts/build-workflows.mjs)\nconst __policy = (() => {\nconst { LIMITS, WINDOWS } = __config;\nconst { jobId } = __tools;\n// The write tools' rules, checked in code before anything is queued for a person: who may act on which job,\n// the money limits, valid dates and windows, and the exact action a person will be asked to approve.\n// Inlined into the write tool workflows. Nothing here trusts a price, a phone number or an amount the model\n// didn't have to state; prices come from the catalog, phone numbers from the customer record.\n\nconst money = n => `$${Number(n).toFixed(2)}`;\nconst addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);\nconst realDate = iso => { const t = Date.parse(iso + 'T12:00:00Z'); return /^\\d{4}-\\d{2}-\\d{2}$/.test(iso) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso; };\n// Anything that reads as a web address: a scheme, www., or a word.tld (bit.ly/x, ridgeline-pay.com).\nconst LINK = /https?:\\/\\/|www\\.|\\b[a-z0-9-]+\\.(?:com|net|org|io|co|ly|us|biz|info|app|me|link|site|xyz|gl|to|ai)\\b/i;\n// Approvals still in play count against the caps, so a limit can't be split across requests.\nconst live = a => a.status === 'waiting' || a.status === 'approved';\nconst parsed = a => { try { return JSON.parse(a.action); } catch { return {}; } };\nconst weekday = iso => new Date(Date.parse(iso + 'T12:00:00Z')).getUTCDay(); // 0 = Sunday\n\nfunction staffFor(db, asked_by) {\n  const me = db.staff.find(s => s.name === asked_by);\n  if (!me) return { error: `${asked_by || 'This person'} is not on the staff list, so no changes can be made for them.` };\n  return { me };\n}\n\nfunction jobFor(db, me, raw) {\n  const id = jobId(raw);\n  const job = db.jobs.find(j => j.job_id === id);\n  if (!job) return { error: `There is no job ${id || raw}.` };\n  if (me.role !== 'dispatcher' && job.tech !== me.name) return { error: `Job ${id} is ${job.tech}'s. A tech can only make changes on their own jobs; ask the office.` };\n  return { job };\n}\n\nconst refuse = reason => ({ ok: false, reason });\n\n/**\n * @returns {{ok: true, action: object, summary: string, amount_usd: number|null} | {ok: false, reason: string}}\n *   `action` is exactly what runs if a person approves; `summary` is the line they approve.\n */\nfunction checkWrite(tool, args, { db, asked_by, today }) {\n  const { me, error } = staffFor(db, asked_by);\n  if (error) return refuse(error);\n\n  if (tool === 'order_parts') {\n    const { job, error: e } = jobFor(db, me, args.job_id);\n    if (e) return refuse(e);\n    const part = db.catalog.find(p => p.sku.toLowerCase() === String(args.sku ?? '').trim().toLowerCase());\n    if (!part) return refuse(`${args.sku} is not in the supplier catalog. Check the part with check_stock first.`);\n    const qty = Number(args.qty);\n    if (!Number.isInteger(qty) || qty < 1 || qty > LIMITS.partsQty) return refuse(`Quantity must be a whole number from 1 to ${LIMITS.partsQty}.`);\n    const total = Math.round(part.price * qty * 100) / 100;\n    if (total > LIMITS.partsOrderUsd) return refuse(`${qty} × ${part.name} is ${money(total)}, over the ${money(LIMITS.partsOrderUsd)} limit for an order the agent can place. The office places larger orders.`);\n    const already = (db.approvals ?? []).filter(a => a.tool === 'order_parts' && live(a)).map(parsed).filter(a => a.job_id === job.job_id).reduce((t, a) => t + (a.total ?? 0), 0);\n    if (already + total > LIMITS.partsOrderUsd) return refuse(`Job ${job.job_id} already has ${money(already)} of parts ordered or waiting for approval; another ${money(total)} would pass the ${money(LIMITS.partsOrderUsd)} per-job limit. The office places larger orders.`);\n    return { ok: true, amount_usd: total, action: { tool, job_id: job.job_id, sku: part.sku, name: part.name, qty, unit_price: part.price, total, supplier: part.supplier, deliver_to: `${me.van ? 'van ' + me.van : 'the shop'}` },\n      summary: `Order ${qty} × ${part.name} (${part.sku}) from ${part.supplier} for job ${job.job_id}: ${money(total)}` };\n  }\n\n  if (tool === 'reschedule_job') {\n    const { job, error: e } = jobFor(db, me, args.job_id);\n    if (e) return refuse(e);\n    if (job.status === 'completed') return refuse(`Job ${job.job_id} is already completed.`);\n    const date = String(args.date ?? '').trim();\n    if (!realDate(date)) return refuse('The new date must be a real date like 2026-12-10.');\n    if (date <= today) return refuse(`${date} is not after today; same-day changes go through the office.`);\n    if (date > addDays(today, LIMITS.rescheduleDaysAhead)) return refuse(`The agent can only reschedule within ${LIMITS.rescheduleDaysAhead} days.`);\n    if (weekday(date) === 0) return refuse('Ridgeline does not book jobs on Sundays.');\n    const window = String(args.window ?? '').replace(/\\s|am|pm/gi, '');\n    if (!WINDOWS.includes(window)) return refuse(`The window must be one of ${WINDOWS.join(', ')}.`);\n    return { ok: true, amount_usd: null, action: { tool, job_id: job.job_id, from: `${job.date} ${job.window}`, date, window },\n      summary: `Move job ${job.job_id} (${job.service}) from ${job.date} ${job.window} to ${date} ${window}` };\n  }\n\n  if (tool === 'issue_credit') {\n    const { job, error: e } = jobFor(db, me, args.job_id);\n    if (e) return refuse(e);\n    const amount = Number(args.amount_usd);\n    if (!Number.isFinite(amount) || amount <= 0) return refuse('The credit must be a positive dollar amount.');\n    if (amount > LIMITS.creditUsd) return refuse(`${money(amount)} is over the ${money(LIMITS.creditUsd)} limit for a goodwill credit. Credits and refunds above that go to the owner.`);\n    const reason = String(args.reason ?? '').trim();\n    if (reason.length < 5) return refuse('A credit needs a short reason.');\n    if (reason.length > LIMITS.reasonChars) return refuse(`Keep the reason under ${LIMITS.reasonChars} characters.`);\n    const customer = db.customers.find(c => c.customer_id === job.customer_id);\n    const since = addDays(today, -30);\n    const credited = (db.approvals ?? []).filter(a => a.tool === 'issue_credit' && live(a) && a.requested_at.slice(0, 10) >= since).map(parsed).filter(a => a.customer_id === customer.customer_id).reduce((t, a) => t + (a.amount_usd ?? 0), 0);\n    if (credited + amount > LIMITS.creditUsd) return refuse(`${customer.name} already has ${money(credited)} in credits issued or waiting in the last 30 days; another ${money(amount)} would pass the ${money(LIMITS.creditUsd)} limit. Larger credits go to the owner.`);\n    return { ok: true, amount_usd: amount, action: { tool, job_id: job.job_id, customer_id: customer.customer_id, customer: customer.name, amount_usd: Math.round(amount * 100) / 100, reason },\n      summary: `Credit ${customer.name} ${money(amount)} on job ${job.job_id}: ${reason}` };\n  }\n\n  if (tool === 'text_customer') {\n    const { job, error: e } = jobFor(db, me, args.job_id);\n    if (e) return refuse(e);\n    const message = String(args.message ?? '').trim();\n    if (!message) return refuse('The text message is empty.');\n    if (message.length > LIMITS.smsChars) return refuse(`Texts are limited to ${LIMITS.smsChars} characters.`);\n    if (LINK.test(message)) return refuse('Texts from the agent cannot contain links or web addresses.');\n    const customer = db.customers.find(c => c.customer_id === job.customer_id);\n    return { ok: true, amount_usd: null, action: { tool, job_id: job.job_id, customer: customer.name, to: customer.phone, message },\n      summary: `Text ${customer.name} about job ${job.job_id}: \"${message}\"` };\n  }\n\n  return refuse(`Unknown tool ${tool}.`);\n}\n\nconst WRITE_TOOLS = ['order_parts', 'reschedule_job', 'issue_credit', 'text_customer'];\n\nreturn { checkWrite, WRITE_TOOLS };\n})();\n\n// ---- this node\nconst r = $('Approval email').first().json;\nconst a = JSON.parse(r.action);\nconst db = { jobs: $('Now: jobs').all().map(i => i.json), customers: $('Now: customers').all().map(i => i.json), catalog: $('Now: catalog').all().map(i => i.json), staff: $('Now: staff').all().map(i => i.json), approvals: $('Now: approvals').all().map(i => i.json) };\ndb.approvals = db.approvals.filter(x => x.approval_id !== r.approval_id);\nconst today = $env.OPS_TODAY || new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });\nconst check = __policy.checkWrite(r.tool, a, { db, asked_by: r.asked_by, today });\nreturn [{ json: { still_ok: check.ok, reason: check.reason ?? null } }];"
+      }
+    },
+    {
+      "id": "f03eeda3-5088-6eb3-edbf-dee071094775",
+      "name": "Still allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2220,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cbcd2739-2c9e-e16c-c12e-84ea4c769a0a",
+              "leftValue": "={{ $json.still_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
       "id": "6f1c3416-cbe8-aca7-e650-0df11bd7c873",
       "name": "Which action",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1100,
-        -160
+        2440,
+        -200
       ],
       "parameters": {
         "rules": {
@@ -249,12 +414,21 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        -400
+        2660,
+        -440
       ],
       "parameters": {
         "method": "POST",
         "url": "={{ $env.SUPPLIER_API_BASE }}/orders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $('Approval email').first().json.approval_id }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify((a => ({ account: 'RIDGELINE-0142', po_reference: 'JOB-' + a.job_id, lines: [{ sku: a.sku, qty: a.qty, unit_price: a.unit_price }], deliver_to: a.deliver_to }))(JSON.parse($('Approval email').first().json.action))) }}",
@@ -262,7 +436,8 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
     },
     {
       "id": "a2036aca-251b-9b56-dfd8-c7fc506bd2b4",
@@ -270,8 +445,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        1320,
-        -240
+        2660,
+        -280
       ],
       "parameters": {
         "resource": "row",
@@ -324,7 +499,8 @@
           "convertFieldsToString": false
         },
         "options": {}
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "3d40aeb3-5ba4-ed97-3555-a3045c57459a",
@@ -332,12 +508,21 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        -80
+        2660,
+        -120
       ],
       "parameters": {
         "method": "POST",
         "url": "={{ $env.BILLING_API_BASE }}/credits",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $('Approval email').first().json.approval_id }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify((a => ({ customer_id: a.customer_id, amount: a.amount_usd, memo: 'Goodwill credit, job ' + a.job_id + ': ' + a.reason }))(JSON.parse($('Approval email').first().json.action))) }}",
@@ -345,7 +530,8 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
     },
     {
       "id": "9a6a6696-f1ef-a943-f3e1-280386412bd5",
@@ -353,8 +539,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        80
+        2660,
+        40
       ],
       "parameters": {
         "method": "POST",
@@ -379,9 +565,7 @@
         },
         "options": {}
       },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
+      "onError": "continueErrorOutput"
     },
     {
       "id": "7791848e-03e4-108e-3f71-5e3e3dfbbba4",
@@ -389,16 +573,42 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
-        -160
+        2880,
+        -200
       ],
       "parameters": {
-        "jsCode": "const r = $('Approval email').first().json;\nconst out = $input.first().json;\nconst decidedBy = 'Priya Shah';\nconst result = { status: 'done', ...out };\nreturn [{ json: { approval_id: r.approval_id, status: 'approved', decided_by: decidedBy, decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: 'approved and done', approver: decidedBy, result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Approved by ${decidedBy}: ${r.summary}.` } }];"
+        "jsCode": "const r = $('Approval email').first().json;\nconst result = ({ status: 'done', ...$input.first().json });\nconst status = 'approved';\nreturn [{ json: { approval_id: r.approval_id, status, decided_by: \"office inbox (office@ridgeline.example)\", decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: status === 'approved' ? 'approved and done' : status, approver: \"office inbox (office@ridgeline.example)\", result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Approved from the office inbox: ${r.summary}.` } }];"
       }
     },
     {
-      "id": "3b2a606d-a06d-b197-a870-9ffc52d9af1b",
-      "name": "Declined",
+      "id": "3d3493b0-e473-7fc8-c5d7-a9293f5e0d3e",
+      "name": "Failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const r = $('Approval email').first().json;\nconst result = ({ status: 'failed', error: $input.first().json.error?.message ?? String($input.first().json.error ?? 'unknown') });\nconst status = 'failed';\nreturn [{ json: { approval_id: r.approval_id, status, decided_by: \"office inbox (office@ridgeline.example)\", decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: status === 'approved' ? 'approved and done' : status, approver: \"office inbox (office@ridgeline.example)\", result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Approved, but it failed and nothing was done: ${r.summary}. The office has been told.` } }];"
+      }
+    },
+    {
+      "id": "e728603d-dc8b-0996-5ef0-cc06100be98c",
+      "name": "No longer allowed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const r = $('Approval email').first().json;\nconst result = ({ status: 'refused', reason: $('Check again').first().json.reason });\nconst status = 'no longer allowed';\nreturn [{ json: { approval_id: r.approval_id, status, decided_by: \"office inbox (office@ridgeline.example)\", decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: status === 'approved' ? 'approved and done' : status, approver: \"office inbox (office@ridgeline.example)\", result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Approved, but the rules no longer allow it, so nothing was done: ${r.summary}. ${$('Check again').first().json.reason}` } }];"
+      }
+    },
+    {
+      "id": "58275c70-5e13-4ff9-ff1f-573e2874d93d",
+      "name": "Declined or expired",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -406,101 +616,30 @@
         200
       ],
       "parameters": {
-        "jsCode": "const r = $('Approval email').first().json;\nconst decidedBy = 'Priya Shah';\nreturn [{ json: { approval_id: r.approval_id, status: 'declined', decided_by: decidedBy, decided_at: new Date().toISOString(), result: JSON.stringify({ status: 'declined' }),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: 'declined', approver: decidedBy, result: JSON.stringify({ status: 'declined' }), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `Declined by ${decidedBy}: ${r.summary}. Nothing was done.` } }];"
+        "jsCode": "const r = $('Approval email').first().json;\nconst result = ({ status: $('Ask the office and wait').first().json.data?.approved === false ? 'declined' : 'expired' });\nconst status = $('Ask the office and wait').first().json.data?.approved === false ? 'declined' : 'expired';\nreturn [{ json: { approval_id: r.approval_id, status, decided_by: \"office inbox (office@ridgeline.example)\", decided_at: new Date().toISOString(), result: JSON.stringify(result),\n  ledger: { at: new Date().toISOString(), session: r.session, asked_by: r.asked_by, channel: 'approval', tool: r.tool, args: r.action, decision: status === 'approved' ? 'approved and done' : status, approver: \"office inbox (office@ridgeline.example)\", result: JSON.stringify(result), approval_id: r.approval_id, input_tokens: 0, output_tokens: 0, cost_usd: 0 },\n  notice: `${status === 'declined' ? 'Declined from the office inbox' : 'Expired after 24 hours without a decision'}: ${r.summary}. Nothing was done.` } }];"
       }
     },
     {
-      "id": "934733d9-01be-3914-742d-79ebb175db57",
-      "name": "Record the approval",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
+      "id": "8b6599c3-7326-0f13-4b1d-0f9ec7955790",
+      "name": "Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1760,
-        -160
+        3100,
+        0
       ],
       "parameters": {
-        "resource": "row",
-        "operation": "update",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "approvals"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "approval_id",
-              "condition": "eq",
-              "keyValue": "={{ $json.approval_id }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "status": "={{ $json.status }}",
-            "decided_by": "={{ $json.decided_by }}",
-            "decided_at": "={{ $json.decided_at }}",
-            "result": "={{ $json.result }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "status",
-              "displayName": "status",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "decided_by",
-              "displayName": "decided_by",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "decided_at",
-              "displayName": "decided_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "result",
-              "displayName": "result",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
+        "jsCode": "// Whichever branch ran, one record of it.\nreturn [{ json: $input.first().json }];"
       }
     },
     {
-      "id": "167b17b4-8dc0-4c5f-df6c-b4394847f000",
-      "name": "Ledger: approval",
+      "id": "e7659979-3175-9b0e-9d64-9c0d888eb51e",
+      "name": "Ledger",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        1980,
-        -160
+        3320,
+        0
       ],
       "parameters": {
         "resource": "row",
@@ -513,19 +652,19 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "at": "={{ $('Approved and done').first().json.ledger.at }}",
-            "session": "={{ $('Approved and done').first().json.ledger.session }}",
-            "asked_by": "={{ $('Approved and done').first().json.ledger.asked_by }}",
-            "channel": "={{ $('Approved and done').first().json.ledger.channel }}",
-            "tool": "={{ $('Approved and done').first().json.ledger.tool }}",
-            "args": "={{ $('Approved and done').first().json.ledger.args }}",
-            "decision": "={{ $('Approved and done').first().json.ledger.decision }}",
-            "approver": "={{ $('Approved and done').first().json.ledger.approver }}",
-            "result": "={{ $('Approved and done').first().json.ledger.result }}",
-            "approval_id": "={{ $('Approved and done').first().json.ledger.approval_id }}",
-            "input_tokens": "={{ $('Approved and done').first().json.ledger.input_tokens }}",
-            "output_tokens": "={{ $('Approved and done').first().json.ledger.output_tokens }}",
-            "cost_usd": "={{ $('Approved and done').first().json.ledger.cost_usd }}"
+            "at": "={{ $json.ledger.at }}",
+            "session": "={{ $json.ledger.session }}",
+            "asked_by": "={{ $json.ledger.asked_by }}",
+            "channel": "={{ $json.ledger.channel }}",
+            "tool": "={{ $json.ledger.tool }}",
+            "args": "={{ $json.ledger.args }}",
+            "decision": "={{ $json.ledger.decision }}",
+            "approver": "={{ $json.ledger.approver }}",
+            "result": "={{ $json.ledger.result }}",
+            "approval_id": "={{ $json.ledger.approval_id }}",
+            "input_tokens": "={{ $json.ledger.input_tokens }}",
+            "output_tokens": "={{ $json.ledger.output_tokens }}",
+            "cost_usd": "={{ $json.ledger.cost_usd }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -667,34 +806,13 @@
       }
     },
     {
-      "id": "b995ea2c-7647-6c04-0b01-a798c29cd391",
-      "name": "Tell the channel: approval",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2200,
-        -160
-      ],
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: $('Approved and done').first().json.notice }) }}",
-        "options": {}
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "id": "75ac0ff5-dffb-8e1f-40a7-926c92632a3b",
-      "name": "Record the decline",
+      "id": "85fcccc6-e837-7ee9-dd45-ca35c16f15c2",
+      "name": "Record the decision",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        1760,
-        200
+        3540,
+        0
       ],
       "parameters": {
         "resource": "row",
@@ -710,17 +828,17 @@
             {
               "keyName": "approval_id",
               "condition": "eq",
-              "keyValue": "={{ $json.approval_id }}"
+              "keyValue": "={{ $('Outcome').first().json.approval_id }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "status": "={{ $json.status }}",
-            "decided_by": "={{ $json.decided_by }}",
-            "decided_at": "={{ $json.decided_at }}",
-            "result": "={{ $json.result }}"
+            "status": "={{ $('Outcome').first().json.status }}",
+            "decided_by": "={{ $('Outcome').first().json.decided_by }}",
+            "decided_at": "={{ $('Outcome').first().json.decided_at }}",
+            "result": "={{ $('Outcome').first().json.result }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -772,193 +890,20 @@
       }
     },
     {
-      "id": "409b7b7f-93ad-4cf7-32ad-9ababd326125",
-      "name": "Ledger: decline",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1980,
-        200
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "insert",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "ops_ledger"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "at": "={{ $('Declined').first().json.ledger.at }}",
-            "session": "={{ $('Declined').first().json.ledger.session }}",
-            "asked_by": "={{ $('Declined').first().json.ledger.asked_by }}",
-            "channel": "={{ $('Declined').first().json.ledger.channel }}",
-            "tool": "={{ $('Declined').first().json.ledger.tool }}",
-            "args": "={{ $('Declined').first().json.ledger.args }}",
-            "decision": "={{ $('Declined').first().json.ledger.decision }}",
-            "approver": "={{ $('Declined').first().json.ledger.approver }}",
-            "result": "={{ $('Declined').first().json.ledger.result }}",
-            "approval_id": "={{ $('Declined').first().json.ledger.approval_id }}",
-            "input_tokens": "={{ $('Declined').first().json.ledger.input_tokens }}",
-            "output_tokens": "={{ $('Declined').first().json.ledger.output_tokens }}",
-            "cost_usd": "={{ $('Declined').first().json.ledger.cost_usd }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "at",
-              "displayName": "at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "session",
-              "displayName": "session",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "asked_by",
-              "displayName": "asked_by",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "channel",
-              "displayName": "channel",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "tool",
-              "displayName": "tool",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "args",
-              "displayName": "args",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "decision",
-              "displayName": "decision",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "approver",
-              "displayName": "approver",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "result",
-              "displayName": "result",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "approval_id",
-              "displayName": "approval_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "input_tokens",
-              "displayName": "input_tokens",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "output_tokens",
-              "displayName": "output_tokens",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "cost_usd",
-              "displayName": "cost_usd",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "eb8ab5a5-07a7-7d63-cfee-9aae436879e6",
-      "name": "Tell the channel: decline",
+      "id": "4106139b-499b-36b6-ea6d-533b4bf00e48",
+      "name": "Tell the channel",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
-        200
+        3760,
+        0
       ],
       "parameters": {
         "method": "POST",
         "url": "={{ $env.SLACK_WEBHOOK_URL }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ text: $('Declined').first().json.notice }) }}",
+        "jsonBody": "={{ JSON.stringify({ text: $('Outcome').first().json.notice }) }}",
         "options": {}
       },
       "retryOnFail": true,
@@ -975,8 +920,8 @@
         -560
       ],
       "parameters": {
-        "content": "## A person approves the exact action\nThe write tool checked the rules and queued this. The office gets an email listing every field that will run, with **Approve** and **Decline** buttons; this execution waits on them. Only an approval runs the side effect, and the result goes to the ledger and the channel.",
-        "width": 980,
+        "content": "## A person approves the exact action\nThe write tool checked the rules and queued this. The office inbox gets an email listing every field that will run, with **Approve** and **Decline** buttons; this execution waits on them for up to 24 hours. An approval re-checks the rules against today's data, then runs the stored action. Done, declined, expired, no longer allowed or failed: each ends in the ledger and the channel.",
+        "width": 1000,
         "height": 360,
         "color": 7
       }
@@ -1031,6 +976,90 @@
       "main": [
         [
           {
+            "node": "Now: jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Declined or expired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Now: jobs": {
+      "main": [
+        [
+          {
+            "node": "Now: customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Now: customers": {
+      "main": [
+        [
+          {
+            "node": "Now: catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Now: catalog": {
+      "main": [
+        [
+          {
+            "node": "Now: staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Now: staff": {
+      "main": [
+        [
+          {
+            "node": "Now: approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Now: approvals": {
+      "main": [
+        [
+          {
+            "node": "Check again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check again": {
+      "main": [
+        [
+          {
+            "node": "Still allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still allowed?": {
+      "main": [
+        [
+          {
             "node": "Which action",
             "type": "main",
             "index": 0
@@ -1038,7 +1067,7 @@
         ],
         [
           {
-            "node": "Declined",
+            "node": "No longer allowed",
             "type": "main",
             "index": 0
           }
@@ -1085,6 +1114,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -1093,6 +1129,13 @@
         [
           {
             "node": "Approved and done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed",
             "type": "main",
             "index": 0
           }
@@ -1107,6 +1150,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -1118,6 +1168,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -1125,62 +1182,73 @@
       "main": [
         [
           {
-            "node": "Record the approval",
+            "node": "Outcome",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Record the approval": {
+    "Failed": {
       "main": [
         [
           {
-            "node": "Ledger: approval",
+            "node": "Outcome",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Ledger: approval": {
+    "No longer allowed": {
       "main": [
         [
           {
-            "node": "Tell the channel: approval",
+            "node": "Outcome",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Declined": {
+    "Declined or expired": {
       "main": [
         [
           {
-            "node": "Record the decline",
+            "node": "Outcome",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Record the decline": {
+    "Outcome": {
       "main": [
         [
           {
-            "node": "Ledger: decline",
+            "node": "Ledger",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Ledger: decline": {
+    "Ledger": {
       "main": [
         [
           {
-            "node": "Tell the channel: decline",
+            "node": "Record the decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record the decision": {
+      "main": [
+        [
+          {
+            "node": "Tell the channel",
             "type": "main",
             "index": 0
           }
