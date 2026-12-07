@@ -1,0 +1,33 @@
+{
+  "orders": [
+    {
+      "order_id": "PO-7101",
+      "status": "received",
+      "eta": "next business day",
+      "at": "2026-12-07T02:36:54.211Z",
+      "account": "RIDGELINE-0142",
+      "po_reference": "JOB-4412",
+      "lines": [
+        {
+          "sku": "BW-265-45400",
+          "qty": 1,
+          "unit_price": 186.4
+        }
+      ],
+      "deliver_to": "van V2"
+    }
+  ],
+  "credits": [],
+  "texts": [
+    {
+      "sid": "SM00000000000000000000000000000001",
+      "account_sid": "ACstandin0000000000000000000000000",
+      "to": "+16145550188",
+      "from": "+16145550100",
+      "body": "Hi Linda, this is Ridgeline Plumbing. Your water heater gas control valve arrives tomorrow. Dana will call you to book a time to install it. Sorry for the wait without hot water.",
+      "status": "queued",
+      "date_created": "Mon, 07 Dec 2026 02:37:05 GMT",
+      "at": "2026-12-07T02:37:05.526Z"
+    }
+  ]
+}

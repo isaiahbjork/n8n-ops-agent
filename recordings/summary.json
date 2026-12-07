@@ -1,0 +1,27 @@
+{
+  "model": "claude-sonnet-5-5",
+  "evaluation": {
+    "turns": 25,
+    "model_calls": 52,
+    "input_tokens": 138709,
+    "output_tokens": 5853,
+    "cost_usd": 0.3359
+  },
+  "channel_session": {
+    "turns": 6,
+    "model_calls": 15,
+    "input_tokens": 50957,
+    "output_tokens": 1982,
+    "cost_usd": 0.1217
+  },
+  "all_recorded_turns": {
+    "turns": 32,
+    "model_calls": 69,
+    "input_tokens": 194880,
+    "output_tokens": 8075,
+    "cost_usd": 0.4705
+  },
+  "approvals": 10,
+  "approvals_decided": 3,
+  "ledger_rows": 140
+}

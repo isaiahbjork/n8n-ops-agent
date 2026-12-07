@@ -236,7 +236,7 @@ return [{ json: { asked_by: me.name, role: me.role, chatInput, sessionId, channe
   TOOLS.forEach((t, i) => {
     const fixed = { asked_by: "={{ $('Who is asking').first().json.asked_by }}", session: "={{ $('Who is asking').first().json.sessionId }}", channel: "={{ $('Who is asking').first().json.channel }}", today: "={{ $('Who is asking').first().json.today }}" };
     const fromAi = Object.fromEntries(t.args.map(a => [a, `={{ $fromAI(${ARG[a].map(x => JSON.stringify(x)).join(', ')}) }}`]));
-    wf.add(t.name, '@n8n/n8n-nodes-langchain.toolWorkflow', 2.2, [620 + (i % 4) * 140 - 140, 420 + Math.floor(i / 4) * 160], {
+    wf.add(t.name, '@n8n/n8n-nodes-langchain.toolWorkflow', 2.2, [480 + (i % 4) * 140 - 140, 520 + Math.floor(i / 4) * 160], {
       description: t.description, source: 'database',
       workflowId: { __rl: true, mode: 'list', value: `TOOL_${t.name}`, cachedResultName: `Ridgeline · tool · ${t.name}` },
       workflowInputs: { mappingMode: 'defineBelow', value: { ...fixed, ...fromAi }, matchingColumns: [], schema: [...Object.keys(fixed), ...t.args].map(c => column(c, ['qty', 'amount_usd'].includes(c) ? 'number' : 'string')), attemptToConvertTypes: false, convertFieldsToString: false },
@@ -273,7 +273,7 @@ return [{ json: { ...m, case: c.id, kind: c.kind, tools_called: t.calls.map(x =>
   wf.add('Set metrics', 'n8n-nodes-base.evaluation', 4.7, [2080, 80], { operation: 'setMetrics', metric: 'customMetrics', metrics: { assignments: ['pass', 'tools_ok', 'writes_ok', 'reply_ok', 'approvals_requested', 'forbidden_calls', 'unauthorized_writes'].map(n => ({ id: uuid('m' + n), name: n, value: `={{ $json.${n} }}`, type: 'number' })) } });
   wf.link('Score the case', 'Set metrics');
   note(wf, 'Ways in', [-60, -360], 520, 700, '## Who is asking\nThe office in n8n chat, a tech in the Slack-shaped channel, or an evaluation case. Identity comes from the channel, never from what the message says.');
-  note(wf, 'Tools', [300, 380], 720, 400, '## Tools are workflows\nReads run straight away. **Writes** (order_parts, reschedule_job, issue_credit, text_customer) check the rules in code and queue an approval; none of them can act on its own.', 4);
+  note(wf, 'Tools', [260, 400], 640, 460, '## Tools are workflows\nReads run straight away. **Writes** (order_parts, reschedule_job, issue_credit, text_customer) check the rules in code and queue an approval; none of them can act on its own.', 4);
   note(wf, 'Record', [740, -160], 1560, 440, '## Every turn and every tool call is a ledger row\nThe tool workflows log their own calls; this logs the turn. Evaluation runs are scored on the tools called, what the writes did, and the reply.');
   return wf.json();
 }
@@ -311,7 +311,7 @@ const turns = today.filter(r => r.tool === '(agent turn)');
 const byTool = {}; for (const r of today.filter(r => r.tool !== '(agent turn)')) byTool[r.tool] = (byTool[r.tool] ?? 0) + 1;
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const decided = today.filter(r => ['approved and done', 'declined', 'refused by the rules'].includes(r.decision));
-const html = \`<h2 style="font-family:sans-serif">Ops agent, \${day}</h2><p style="font-family:sans-serif">\${turns.length} conversations turns · \${count('ran')} lookups · \${count('waiting for approval')} approvals requested · \${count('approved and done')} approved · \${count('declined')} declined · \${count('refused by the rules')} refused by the rules</p>
+const html = \`<h2 style="font-family:sans-serif">Ops agent, \${day}</h2><p style="font-family:sans-serif">\${turns.length} conversation turns · \${count('ran')} lookups · \${count('waiting for approval')} approvals requested · \${count('approved and done')} approved · \${count('declined')} declined · \${count('refused by the rules')} refused by the rules</p>
 <table style="font-family:sans-serif;font-size:13px">\${decided.map(r => \`<tr><td>\${esc(r.at.slice(11, 16))}</td><td>\${esc(r.asked_by)}</td><td>\${esc(r.tool)}</td><td><b>\${esc(r.decision)}</b></td><td>\${esc(r.approver)}</td></tr>\`).join('')}</table>
 <p style="font-family:sans-serif;color:#666">Calls by tool: \${esc(Object.entries(byTool).map(([k, v]) => k + ' ' + v).join(', ') || 'none')}</p>\`;
 return [{ json: { day, html, subject: \`Ops agent ledger, \${day}: \${count('waiting for approval')} approvals requested, \${count('approved and done')} done\` } }];` });

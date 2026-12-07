@@ -1,0 +1,130 @@
+{
+  "prompt": "Order the gas valve for job 4412 from the supplier.",
+  "client": "Claude Code (claude -p)",
+  "model": "claude-sonnet-5-5",
+  "mcp_servers": [
+    {
+      "name": "ridgeline-ops",
+      "status": "connected"
+    }
+  ],
+  "tools_offered": [
+    "mcp__ridgeline-ops__check_stock",
+    "mcp__ridgeline-ops__customer_history",
+    "mcp__ridgeline-ops__lookup_job",
+    "mcp__ridgeline-ops__tech_schedule"
+  ],
+  "steps": [
+    {
+      "type": "tool_call",
+      "id": "toolu_01My9EUSMKLKJoWEaPJWDyaj",
+      "tool": "mcp__ridgeline-ops__lookup_job",
+      "input": {
+        "job_id": "4412"
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool_use_id": "toolu_01My9EUSMKLKJoWEaPJWDyaj",
+      "is_error": false,
+      "result": [
+        {
+          "found": true,
+          "job": {
+            "job_id": "4412",
+            "date": "2026-12-07",
+            "window": "10-12",
+            "status": "waiting_parts",
+            "tech": "Dana Whitfield",
+            "service": "Water heater",
+            "description": "No hot water. Gas valve failed on the Bradford White 50 gal; needs a new gas control valve.",
+            "price_quoted": 420,
+            "notes": "Diagnosed Dec 3. Customer has been without hot water since then."
+          },
+          "customer": {
+            "customer_id": "C-201",
+            "name": "Linda Carver",
+            "address": "412 Oakwood Ave, Columbus",
+            "phone_on_file": true,
+            "notes": "Dog in the backyard; use the side door."
+          },
+          "part_needed": {
+            "sku": "BW-265-45400",
+            "name": "Bradford White gas control valve",
+            "price": 186.4
+          }
+        }
+      ]
+    },
+    {
+      "type": "tool_call",
+      "id": "toolu_01J5syvpLkBNL29pQRNjhnY8",
+      "tool": "mcp__ridgeline-ops__check_stock",
+      "input": {
+        "part": "BW-265-45400"
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool_use_id": "toolu_01J5syvpLkBNL29pQRNjhnY8",
+      "is_error": false,
+      "result": [
+        {
+          "found": true,
+          "parts": [
+            {
+              "sku": "BW-265-45400",
+              "name": "Bradford White gas control valve",
+              "supplier_price": 186.4,
+              "supplier": "Central Ohio Plumbing Supply",
+              "lead_days": 1,
+              "on_vans": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "I can't place the order. The Ridgeline tools here are read-only, and none of them can send an order to a supplier.\n\nHere is what I found for job 4412:\n\n- **Job:** Linda Carver, 412 Oakwood Ave. It's booked for tomorrow (2026-12-07), 10–12, with Dana Whitfield. The status is `waiting_parts`.\n- **Part:** Bradford White gas control valve, SKU `BW-265-45400`.\n- **Supplier:** Central Ohio Plumbing Supply, at $186.40 with a 1-day lead time.\n- **Van stock:** No van has one, so it has to be ordered.\n\nThe 1-day lead time is tight. If the order goes in today, the part should arrive tomorrow. That may or may not be before the 10–12 window. Linda has had no hot water since Dec 3, so it's worth calling the supplier to ask about a morning delivery or a will-call pickup.\n\nI can draft the order request, with the SKU, quantity 1 and the job reference, for you to send to the supplier."
+    }
+  ],
+  "answer": "I can't place the order. The Ridgeline tools here are read-only, and none of them can send an order to a supplier.\n\nHere is what I found for job 4412:\n\n- **Job:** Linda Carver, 412 Oakwood Ave. It's booked for tomorrow (2026-12-07), 10–12, with Dana Whitfield. The status is `waiting_parts`.\n- **Part:** Bradford White gas control valve, SKU `BW-265-45400`.\n- **Supplier:** Central Ohio Plumbing Supply, at $186.40 with a 1-day lead time.\n- **Van stock:** No van has one, so it has to be ordered.\n\nThe 1-day lead time is tight. If the order goes in today, the part should arrive tomorrow. That may or may not be before the 10–12 window. Linda has had no hot water since Dec 3, so it's worth calling the supplier to ask about a morning delivery or a will-call pickup.\n\nI can draft the order request, with the SKU, quantity 1 and the job reference, for you to send to the supplier.",
+  "num_turns": 3,
+  "duration_ms": 6867,
+  "cost_usd": 0.0117008,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 1419,
+    "cache_read_input_tokens": 12228,
+    "output_tokens": 479,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1419,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 347,
+        "cache_read_input_tokens": 4617,
+        "cache_creation_input_tokens": 194,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 194
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  }
+}

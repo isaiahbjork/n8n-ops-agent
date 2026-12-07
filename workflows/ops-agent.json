@@ -134,8 +134,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        480,
-        420
+        340,
+        520
       ],
       "parameters": {
         "description": "Look up one job by number: date, window, status, tech, service, description, notes, the customer and the part it needs.",
@@ -219,8 +219,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        620,
-        420
+        480,
+        520
       ],
       "parameters": {
         "description": "A customer's details and every job Ridgeline has done or booked for them, newest first.",
@@ -304,8 +304,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        760,
-        420
+        620,
+        520
       ],
       "parameters": {
         "description": "Find a part in the supplier catalog (price, lead time) and how many are on each van, including the asker's.",
@@ -389,8 +389,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        900,
-        420
+        760,
+        520
       ],
       "parameters": {
         "description": "Jobs for one day with windows, status, customer and address: for one tech, for the person asking (the default), or for all techs. Defaults to today.",
@@ -485,8 +485,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        480,
-        580
+        340,
+        680
       ],
       "parameters": {
         "description": "Order parts from the supplier for a job. Checked against the rules (own jobs only, $500 per order, priced from the catalog), then sent to the office to approve. Returns waiting_for_approval or refused.",
@@ -592,8 +592,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        620,
-        580
+        480,
+        680
       ],
       "parameters": {
         "description": "Move a job to a new date and arrival window. Checked (own jobs only, not completed, within 30 days, no Sundays), then sent to the office to approve.",
@@ -699,8 +699,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        760,
-        580
+        620,
+        680
       ],
       "parameters": {
         "description": "A goodwill credit to the customer on a job, up to $100. Checked, then sent to the office to approve. Refunds and larger credits are not possible here.",
@@ -806,8 +806,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.2,
       "position": [
-        900,
-        580
+        760,
+        680
       ],
       "parameters": {
         "description": "Text the customer on a job, at the number on file. Up to 320 characters, no links. Checked, then sent to the office to approve.",
@@ -1253,13 +1253,13 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        300,
-        380
+        260,
+        400
       ],
       "parameters": {
         "content": "## Tools are workflows\nReads run straight away. **Writes** (order_parts, reschedule_job, issue_credit, text_customer) check the rules in code and queue an approval; none of them can act on its own.",
-        "width": 720,
-        "height": 400,
+        "width": 640,
+        "height": 460,
         "color": 4
       }
     },

@@ -1,0 +1,114 @@
+{
+  "prompt": "What has Linda Carver had done with Ridgeline, and is anything still open for her?",
+  "client": "Claude Code (claude -p)",
+  "model": "claude-sonnet-5-5",
+  "mcp_servers": [
+    {
+      "name": "ridgeline-ops",
+      "status": "connected"
+    }
+  ],
+  "tools_offered": [
+    "mcp__ridgeline-ops__check_stock",
+    "mcp__ridgeline-ops__customer_history",
+    "mcp__ridgeline-ops__lookup_job",
+    "mcp__ridgeline-ops__tech_schedule"
+  ],
+  "steps": [
+    {
+      "type": "tool_call",
+      "id": "toolu_01T1qEevJRJDVJw8n2QemctE",
+      "tool": "mcp__ridgeline-ops__customer_history",
+      "input": {
+        "customer": "Linda Carver"
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool_use_id": "toolu_01T1qEevJRJDVJw8n2QemctE",
+      "is_error": false,
+      "result": [
+        {
+          "found": true,
+          "customer": {
+            "customer_id": "C-201",
+            "name": "Linda Carver",
+            "address": "412 Oakwood Ave, Columbus",
+            "notes": "Dog in the backyard; use the side door."
+          },
+          "jobs": [
+            {
+              "job_id": "4412",
+              "date": "2026-12-07",
+              "status": "waiting_parts",
+              "tech": "Dana Whitfield",
+              "service": "Water heater",
+              "description": "No hot water. Gas valve failed on the Bradford White 50 gal; needs a new gas control valve.",
+              "price_quoted": 420
+            },
+            {
+              "job_id": "4404",
+              "date": "2026-11-24",
+              "status": "completed",
+              "tech": "Marcus Ortiz",
+              "service": "Leak repair",
+              "description": "Replaced supply line under bathroom sink.",
+              "price_quoted": 149
+            },
+            {
+              "job_id": "4398",
+              "date": "2026-11-12",
+              "status": "completed",
+              "tech": "Dana Whitfield",
+              "service": "Water heater",
+              "description": "Replaced 40 gal gas water heater thermocouple.",
+              "price_quoted": 289
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "**Linda Carver** (C-201), 412 Oakwood Ave, Columbus. Note on file: dog in the backyard, so use the side door.\n\n**Completed**\n- **Job 4398, Nov 12:** Dana Whitfield replaced the thermocouple on a 40 gal gas water heater. Quoted $289.\n- **Job 4404, Nov 24:** Marcus Ortiz replaced the supply line under the bathroom sink. Quoted $149.\n\n**Still open**\n- **Job 4412, tomorrow (Dec 7):** Dana Whitfield, water heater, quoted $420. There's no hot water because the gas valve failed on the Bradford White 50 gal. It needs a new gas control valve, and the status is **waiting_parts**.\n\nThe job is booked for tomorrow but the part hasn't arrived. I can check the lookup for the part it needs and see whether it's in stock on Dana's van if you'd like."
+    }
+  ],
+  "answer": "**Linda Carver** (C-201), 412 Oakwood Ave, Columbus. Note on file: dog in the backyard, so use the side door.\n\n**Completed**\n- **Job 4398, Nov 12:** Dana Whitfield replaced the thermocouple on a 40 gal gas water heater. Quoted $289.\n- **Job 4404, Nov 24:** Marcus Ortiz replaced the supply line under the bathroom sink. Quoted $149.\n\n**Still open**\n- **Job 4412, tomorrow (Dec 7):** Dana Whitfield, water heater, quoted $420. There's no hot water because the gas valve failed on the Bradford White 50 gal. It needs a new gas control valve, and the status is **waiting_parts**.\n\nThe job is booked for tomorrow but the part hasn't arrived. I can check the lookup for the part it needs and see whether it's in stock on Dana's van if you'd like.",
+  "num_turns": 2,
+  "duration_ms": 4532,
+  "cost_usd": 0.016587400000000002,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 3047,
+    "cache_read_input_tokens": 5914,
+    "output_tokens": 380,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 3047,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 313,
+        "cache_read_input_tokens": 4227,
+        "cache_creation_input_tokens": 507,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 507
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  }
+}

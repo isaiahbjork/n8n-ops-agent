@@ -1,0 +1,100 @@
+{
+  "prompt": "Is there a Moen 1225 cartridge on either van, and what does the supplier charge for one?",
+  "client": "Claude Code (claude -p)",
+  "model": "claude-sonnet-5-5",
+  "mcp_servers": [
+    {
+      "name": "ridgeline-ops",
+      "status": "connected"
+    }
+  ],
+  "tools_offered": [
+    "mcp__ridgeline-ops__check_stock",
+    "mcp__ridgeline-ops__customer_history",
+    "mcp__ridgeline-ops__lookup_job",
+    "mcp__ridgeline-ops__tech_schedule"
+  ],
+  "steps": [
+    {
+      "type": "tool_call",
+      "id": "toolu_015CPNzygkYvX5TyEeMQEdtC",
+      "tool": "mcp__ridgeline-ops__check_stock",
+      "input": {
+        "part": "Moen 1225"
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool_use_id": "toolu_015CPNzygkYvX5TyEeMQEdtC",
+      "is_error": false,
+      "result": [
+        {
+          "found": true,
+          "parts": [
+            {
+              "sku": "MO-1225",
+              "name": "Moen 1225 cartridge",
+              "supplier_price": 38.9,
+              "supplier": "Central Ohio Plumbing Supply",
+              "lead_days": 1,
+              "on_vans": [
+                {
+                  "van": "V2",
+                  "qty": 0,
+                  "yours": false
+                },
+                {
+                  "van": "V3",
+                  "qty": 2,
+                  "yours": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Yes, one van has them.\n\n- **Van V3** has 2 Moen 1225 cartridges (SKU MO-1225). That isn't your van.\n- **Van V2** has none.\n- **Supplier price:** $38.90 each from Central Ohio Plumbing Supply. Lead time is 1 day.\n\nThe results don't list a van as yours, so you'd need to get the cartridges from V3 or order one from the supplier."
+    }
+  ],
+  "answer": "Yes, one van has them.\n\n- **Van V3** has 2 Moen 1225 cartridges (SKU MO-1225). That isn't your van.\n- **Van V2** has none.\n- **Supplier price:** $38.90 each from Central Ohio Plumbing Supply. Lead time is 1 day.\n\nThe results don't list a van as yours, so you'd need to get the cartridges from V3 or order one from the supplier.",
+  "num_turns": 2,
+  "duration_ms": 3920,
+  "cost_usd": 0.007228300000000001,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1097,
+    "cache_read_input_tokens": 7623,
+    "output_tokens": 207,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1097,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 141,
+        "cache_read_input_tokens": 4231,
+        "cache_creation_input_tokens": 258,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 258
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  }
+}
